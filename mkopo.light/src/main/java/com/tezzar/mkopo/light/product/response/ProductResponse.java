@@ -5,6 +5,8 @@ import com.tezzar.mkopo.light.product.ProductEntity;
 import com.tezzar.mkopo.light.product.enums.ProductStatus;
 import com.tezzar.mkopo.light.tenure.response.TenureResponse;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public record ProductResponse(
@@ -14,7 +16,11 @@ public record ProductResponse(
         Boolean capitalized,
         ProductStatus status,
         List<TenureResponse> tenures,
-        List<FeeResponse> fees
+        List<FeeResponse> fees,
+        LocalDateTime createdAt,
+        LocalDateTime lastUpdatedAt,
+        String createdBy,
+        String lastUpdatedBy
 ) {
         public static ProductResponse fromEntity(ProductEntity product) {
                 List<TenureResponse> tenureResponses = product.getTenureOptions()
@@ -34,7 +40,11 @@ public record ProductResponse(
                         product.getCapitalized(),
                         product.getProductStatus(),
                         tenureResponses,
-                        feeResponses
+                        feeResponses,
+                        product.getCreatedAt(),
+                        product.getLastUpdatedAt(),
+                        product.getCreatedBy(),
+                        product.getLastUpdatedBy()
                 );
         }
 }

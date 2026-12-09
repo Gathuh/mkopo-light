@@ -5,6 +5,7 @@ import com.tezzar.mkopo.light.product.enums.ProductStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public record ProductRequest(
@@ -18,7 +19,13 @@ public record ProductRequest(
 
         List<String> tenureIds,
 
-        List<String> feeIds
+        List<String> feeIds,
+
+        @NotNull(message = "Minimum product amount cannot be null")
+        BigDecimal minimumProductAmount,
+
+        @NotNull(message = "Maximum product amount cannot be null")
+        BigDecimal maximumProductAmount
 ) {
         public static ProductEntity toProductEntity(ProductRequest productRequest) {
                 return ProductEntity.builder()

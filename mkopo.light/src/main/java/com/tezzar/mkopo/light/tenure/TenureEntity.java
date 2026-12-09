@@ -9,6 +9,8 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -50,10 +52,25 @@ public class TenureEntity {
     @OneToMany(mappedBy = "tenure", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProductTenureOption> productTenureOptions = new ArrayList<>();
 
+
+    private LocalDateTime createdAt;
+    private LocalDateTime lastUpdatedAt;
+    private  String createdBy;
+    private  String lastUpdatedBy;
+
     @PrePersist
     protected void onCreate() {
         if (this.status == null) {
             this.status = TenureStatus.ACTIVE;
         }
+        createdAt=LocalDateTime.now();
+
+    }
+
+
+    @PreUpdate
+    public void update() {
+        lastUpdatedAt = LocalDateTime.now();
+
     }
 }

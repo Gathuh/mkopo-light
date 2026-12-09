@@ -14,9 +14,8 @@ public record UpdateFeeRequest(
         @NotNull(message = "Calculation type cannot be null")
         CalculationType calculationType,
 
-        BigDecimal amount,
+        BigDecimal value,
 
-        BigDecimal rate,
 
         @NotNull(message = "Fee timing cannot be null")
         FeeTiming timing,

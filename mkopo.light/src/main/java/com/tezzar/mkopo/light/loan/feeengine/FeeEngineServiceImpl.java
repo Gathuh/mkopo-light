@@ -26,11 +26,11 @@ public class FeeEngineServiceImpl implements FeeEngineService {
         for (TenureFee tenureFee : tenure.getTenureFees()) {
             var fee = tenureFee.getFee();
             BigDecimal effectiveAmount = tenureFee.getOverrideAmount() != null
-                    ? tenureFee.getOverrideAmount()
-                    : fee.getAmount();
+                    ? tenureFee.getOverrideAmount():null;
+//                    : fee.getAmount();
             BigDecimal effectiveRate = tenureFee.getOverrideRate() != null
-                    ? tenureFee.getOverrideRate()
-                    : fee.getRate();
+                    ? tenureFee.getOverrideRate():null;
+//                    : fee.getRate();
 
             switch (fee.getFeeType()) {
                 case SERVICE_FEE -> {

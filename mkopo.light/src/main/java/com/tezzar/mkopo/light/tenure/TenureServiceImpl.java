@@ -25,17 +25,7 @@ public class TenureServiceImpl implements TenureService {
     @Override
     @Transactional
     public TenureResponse createTenure(TenureRequest request) {
-        TenureEntity tenure = TenureEntity.builder()
-                .tenureValue(request.tenureValue())
-                .tenureType(request.tenureType())
-                .repaymentStructure(request.repaymentStructure())
-                .installmentCount(request.installmentCount())
-                .capitalized(request.capitalized())
-                .minimumProductAmount(request.minimumProductAmount())
-                .maximumProductAmount(request.maximumProductAmount())
-                .build();
-
-        TenureEntity savedTenure = tenureRepository.save(tenure);
+        TenureEntity savedTenure = tenureRepository.save(TenureRequest.fromRequestToEntity(request));
 
         if (request.feeIds() != null && !request.feeIds().isEmpty()) {
             List<FeeEntity> fees = feeService.findAllByIds(request.feeIds());

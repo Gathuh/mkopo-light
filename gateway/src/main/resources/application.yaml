@@ -3,8 +3,9 @@ spring:
     name: gateway-service
   cloud:
     gateway:
-      mvc:
-        routes:
+      server:
+        webmvc:
+          routes:
           - id: lending-service
             uri: lb://mkopo.light
             predicates:
@@ -42,7 +43,7 @@ spring:
               - RewritePath=/notification-docs/(?<segment>.*), /${segment}
 
 server:
-  port: 8080
+  port: 9000
 
 eureka:
   client:

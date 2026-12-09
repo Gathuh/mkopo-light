@@ -11,6 +11,8 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,9 +35,7 @@ public class FeeEntity {
     @Enumerated(EnumType.STRING)
     private CalculationType calculationType;
 
-    private BigDecimal amount;
-
-    private BigDecimal rate;
+    private BigDecimal value;
 
     @Enumerated(EnumType.STRING)
     private FeeTiming timing;
@@ -54,10 +54,22 @@ public class FeeEntity {
     @OneToMany(mappedBy = "fee", cascade = CascadeType.ALL)
     private List<TenureFee> tenureFees = new ArrayList<>();
 
+
+    private LocalDateTime createdAt;
+    private LocalDateTime lastUpdatedAt;
+    private  String createdBy;
+    private  String lastUpdatedBy;
+
     @PrePersist
     protected void onCreate() {
         if (this.status == null) {
             this.status = FeeStatus.ACTIVE;
         }
+        createdAt=LocalDateTime.now();
+    }
+    @PreUpdate
+    public void update() {
+        lastUpdatedAt = LocalDateTime.now();
+
     }
 }

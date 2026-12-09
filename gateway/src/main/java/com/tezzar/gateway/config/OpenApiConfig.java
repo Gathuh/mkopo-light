@@ -24,8 +24,8 @@ public class OpenApiConfig {
                                 .email("support@tezzar.com")))
                 .servers(List.of(
                         new Server()
-                                .url("http://localhost:8080")
-                                .description("API Gateway")
+                                .url("/")
+                                .description("Current host")
                 ));
     }
 }

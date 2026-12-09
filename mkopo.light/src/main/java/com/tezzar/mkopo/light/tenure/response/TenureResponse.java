@@ -7,6 +7,8 @@ import com.tezzar.mkopo.light.tenure.enums.TenureStatus;
 import com.tezzar.mkopo.light.tenure.enums.TenureType;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public record TenureResponse(
@@ -19,7 +21,11 @@ public record TenureResponse(
         BigDecimal minimumProductAmount,
         BigDecimal maximumProductAmount,
         TenureStatus status,
-        List<FeeResponse> fees
+        List<FeeResponse> fees,
+        LocalDateTime createdAt,
+        LocalDateTime lastUpdatedAt,
+        String createdBy,
+        String lastUpdatedBy
 ) {
         public static TenureResponse fromEntity(TenureEntity tenure) {
                 List<FeeResponse> feeResponses = tenure.getTenureFees()
@@ -37,7 +43,12 @@ public record TenureResponse(
                         tenure.getMinimumProductAmount(),
                         tenure.getMaximumProductAmount(),
                         tenure.getStatus(),
-                        feeResponses
+                        feeResponses,
+                        tenure.getCreatedAt(),
+                        tenure.getLastUpdatedAt(),
+                        tenure.getCreatedBy(),
+                        tenure.getLastUpdatedBy()
+
                 );
         }
 }

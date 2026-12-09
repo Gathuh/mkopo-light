@@ -1,5 +1,6 @@
 package com.tezzar.mkopo.light.tenure.request;
 
+import com.tezzar.mkopo.light.tenure.TenureEntity;
 import com.tezzar.mkopo.light.tenure.enums.RepaymentStructure;
 import com.tezzar.mkopo.light.tenure.enums.TenureType;
 import jakarta.validation.constraints.Min;
@@ -31,4 +32,16 @@ public record TenureRequest(
 
         List<String> feeIds
 ) {
+        public static TenureEntity fromRequestToEntity(TenureRequest tenureRequest){
+
+
+       return TenureEntity.builder()
+                .tenureValue(tenureRequest.tenureValue())
+                .tenureType(tenureRequest.tenureType())
+                .repaymentStructure(tenureRequest.repaymentStructure())
+                .installmentCount(tenureRequest.installmentCount())
+                .capitalized(tenureRequest.capitalized())
+                .minimumProductAmount(tenureRequest.minimumProductAmount())
+                .maximumProductAmount(tenureRequest.maximumProductAmount())
+                .build();}
 }

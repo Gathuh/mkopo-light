@@ -27,8 +27,8 @@ public class OpenApiConfig {
                                 .name("Apache 2.0")))
                 .servers(List.of(
                         new Server()
-                                .url("http://localhost:9081")
-                                .description("Local Development Server")
+                                .url("/")
+                                .description("Current host (API Gateway when aggregated)")
                 ));
     }
 }

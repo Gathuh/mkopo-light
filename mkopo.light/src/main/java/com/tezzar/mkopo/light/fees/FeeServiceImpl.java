@@ -18,15 +18,8 @@ public class FeeServiceImpl implements FeeService {
 
     @Override
     public FeeResponse createFee(FeesRequest request) {
-        FeeEntity fee = FeeEntity.builder()
-                .feeType(request.feeType())
-                .calculationType(request.calculationType())
-                .amount(request.amount())
-                .rate(request.rate())
-                .timing(request.timing())
-                .triggerDays(request.triggerDays())
-                .build();
-        return FeeResponse.fromEntity(feeRepository.save(fee));
+        return FeeResponse.fromEntity(feeRepository.
+                save(FeesRequest.fromRequestToEntity(request)));
     }
 
     @Override
@@ -48,8 +41,7 @@ public class FeeServiceImpl implements FeeService {
         FeeEntity fee = getFeeOrThrow(id);
         fee.setFeeType(request.feeType());
         fee.setCalculationType(request.calculationType());
-        fee.setAmount(request.amount());
-        fee.setRate(request.rate());
+        fee.setValue(request.value());
         fee.setTiming(request.timing());
         fee.setTriggerDays(request.triggerDays());
         return FeeResponse.fromEntity(feeRepository.save(fee));
