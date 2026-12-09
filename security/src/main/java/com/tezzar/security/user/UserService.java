@@ -9,6 +9,7 @@ import java.util.List;
 public interface UserService {
     UserResponse createUser(CreateUserRequest request);
     UserResponse findById(String id);
+    UserEntity findEntityById(String id);
     List<UserResponse> findAll();
     UserResponse updateUser(String id, UpdateUserRequest request);
     void softDelete(String id);

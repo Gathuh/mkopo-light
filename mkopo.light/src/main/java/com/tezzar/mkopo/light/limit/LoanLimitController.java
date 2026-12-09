@@ -1,23 +1,29 @@
-package com.tezzar.mkopo.light.customer;
+package com.tezzar.mkopo.light.limit;
 
 import com.tezzar.mkopo.light.controllerresponse.MessageAndResultResponse;
-import com.tezzar.mkopo.light.customer.request.CreateLoanLimitRequest;
-import com.tezzar.mkopo.light.customer.request.UpdateLoanLimitRequest;
-import com.tezzar.mkopo.light.customer.response.LoanLimitResponse;
+import com.tezzar.mkopo.light.limit.request.CreateLoanLimitRequest;
+import com.tezzar.mkopo.light.limit.request.UpdateLoanLimitRequest;
+import com.tezzar.mkopo.light.limit.response.LoanLimitResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/mkopo/loan-limits")
 @RequiredArgsConstructor
-@Tag(name = "Loan Limits", description = "Manage customer loan limits and exposure tracking")
+@Tag(name = "Loan Limits", description = "Manage customer credit limits, reservations and utilized exposure")
 public class LoanLimitController {
 
     private final LoanLimitService loanLimitService;
@@ -25,12 +31,11 @@ public class LoanLimitController {
     @PostMapping
     @Operation(
             summary = "Create a loan limit for a customer",
-            description = "Sets the maximum borrowing limit for a customer. Customer must exist in security-service"
+            description = "Creates an approved credit limit for an ACTIVE CUSTOMER user"
     )
     public ResponseEntity<MessageAndResultResponse<LoanLimitResponse>> createLimit(
             @Valid @RequestBody CreateLoanLimitRequest request) {
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
+        return ResponseEntity.status(HttpStatus.CREATED)
                 .body(MessageAndResultResponse.success(
                         loanLimitService.createLimit(request),
                         "Loan limit created successfully"));
@@ -55,8 +60,8 @@ public class LoanLimitController {
 
     @PutMapping("/customer/{customerId}")
     @Operation(
-            summary = "Update loan limit for a customer",
-            description = "Adjusts the maximum borrowing limit. Useful after repayment history review"
+            summary = "Update approved customer limit",
+            description = "Updates the approved limit. Include the current version to detect stale updates."
     )
     public ResponseEntity<MessageAndResultResponse<LoanLimitResponse>> updateLimit(
             @PathVariable String customerId,

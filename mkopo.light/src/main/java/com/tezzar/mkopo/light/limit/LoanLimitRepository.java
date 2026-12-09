@@ -1,4 +1,4 @@
-package com.tezzar.mkopo.light.customer;
+package com.tezzar.mkopo.light.limit;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 

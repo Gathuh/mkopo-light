@@ -33,6 +33,11 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public UserEntity findEntityById(String id) {
+        return getUserOrThrow(id);
+    }
+
+    @Override
     public List<UserResponse> findAll() {
         return userRepository.findByStatusNot(UserStatus.DELETED)
                 .stream()
