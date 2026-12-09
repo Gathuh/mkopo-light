@@ -1,9 +1,9 @@
 package com.tezzar.mkopo.light.tenure;
 
 import com.tezzar.mkopo.light.controllerresponse.MessageAndResultResponse;
-import com.tezzar.mkopo.light.fees.response.FeeResponse;
 import com.tezzar.mkopo.light.tenure.request.TenureRequest;
 import com.tezzar.mkopo.light.tenure.request.UpdateTenureRequest;
+import com.tezzar.mkopo.light.tenure.response.TenureFeeResponse;
 import com.tezzar.mkopo.light.tenure.response.TenureResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -11,7 +11,14 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
@@ -24,8 +31,10 @@ public class TenureController {
     private final TenureService tenureService;
 
     @PostMapping
-    @Operation(summary = "Create a new tenure",
-            description = "Creates a reusable tenure with repayment structure and optional fee attachments")
+    @Operation(
+            summary = "Create a new tenure",
+            description = "Creates a reusable tenure with repayment structure and fee assignments"
+    )
     public ResponseEntity<MessageAndResultResponse<TenureResponse>> createTenure(
             @Valid @RequestBody TenureRequest request) {
         return ResponseEntity
@@ -45,8 +54,10 @@ public class TenureController {
     }
 
     @GetMapping
-    @Operation(summary = "Get all tenures",
-            description = "Returns all tenures excluding deleted ones")
+    @Operation(
+            summary = "Get all tenures",
+            description = "Returns all tenures excluding deleted ones"
+    )
     public ResponseEntity<MessageAndResultResponse<List<TenureResponse>>> getAllTenures() {
         return ResponseEntity.ok(MessageAndResultResponse.success(
                 tenureService.findAll(),
@@ -54,8 +65,10 @@ public class TenureController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Update a tenure",
-            description = "Updates tenure config and replaces fee attachments")
+    @Operation(
+            summary = "Update a tenure",
+            description = "Updates tenure configuration. Supply feeAssignments to replace assignments; an empty array removes all assignments."
+    )
     public ResponseEntity<MessageAndResultResponse<TenureResponse>> updateTenure(
             @PathVariable String id,
             @Valid @RequestBody UpdateTenureRequest request) {
@@ -65,8 +78,10 @@ public class TenureController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Soft delete a tenure",
-            description = "Marks the tenure as DELETED without removing it from the database")
+    @Operation(
+            summary = "Soft delete a tenure",
+            description = "Marks the tenure as DELETED without removing it from the database"
+    )
     public ResponseEntity<MessageAndResultResponse<Void>> deleteTenure(
             @PathVariable String id) {
         tenureService.softDelete(id);
@@ -77,13 +92,13 @@ public class TenureController {
 
     @GetMapping("/{tenureId}/fees")
     @Operation(
-            summary = "Get fees for a tenure",
-            description = "Returns only the fees attached to this tenure — used during loan application"
+            summary = "Get fee assignments for a tenure",
+            description = "Returns each attached fee with its tenure-specific resolution mode"
     )
-    public ResponseEntity<MessageAndResultResponse<List<FeeResponse>>> getFeesByTenure(
+    public ResponseEntity<MessageAndResultResponse<List<TenureFeeResponse>>> getFeesByTenure(
             @PathVariable String tenureId) {
         return ResponseEntity.ok(MessageAndResultResponse.success(
                 tenureService.getFeesByTenure(tenureId),
-                "Fees retrieved successfully"));
+                "Tenure fee assignments retrieved successfully"));
     }
 }

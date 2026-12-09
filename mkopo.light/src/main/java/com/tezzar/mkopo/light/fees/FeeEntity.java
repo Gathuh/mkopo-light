@@ -45,12 +45,15 @@ public class FeeEntity {
     @Enumerated(EnumType.STRING)
     private FeeStatus status;
 
+    @Builder.Default
     @OneToMany(mappedBy = "fee", cascade = CascadeType.ALL)
     private List<FeeTiered> tiers = new ArrayList<>();
 
+    @Builder.Default
     @OneToMany(mappedBy = "fee", cascade = CascadeType.ALL)
     private List<ProductFee> productFees = new ArrayList<>();
 
+    @Builder.Default
     @OneToMany(mappedBy = "fee", cascade = CascadeType.ALL)
     private List<TenureFee> tenureFees = new ArrayList<>();
 

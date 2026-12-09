@@ -1,8 +1,10 @@
 package com.tezzar.mkopo.light.tenure.request;
 
+import com.tezzar.mkopo.light.jointables.request.FeeAssignments;
 import com.tezzar.mkopo.light.tenure.TenureEntity;
 import com.tezzar.mkopo.light.tenure.enums.RepaymentStructure;
 import com.tezzar.mkopo.light.tenure.enums.TenureType;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
@@ -30,7 +32,7 @@ public record TenureRequest(
         @NotNull(message = "Maximum product amount cannot be null")
         BigDecimal maximumProductAmount,
 
-        List<String> feeIds
+        List<@Valid FeeAssignments> feeAssignments
 ) {
         public static TenureEntity fromRequestToEntity(TenureRequest tenureRequest){
 

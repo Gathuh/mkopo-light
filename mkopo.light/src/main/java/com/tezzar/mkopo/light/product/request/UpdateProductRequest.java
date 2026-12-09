@@ -3,6 +3,7 @@ package com.tezzar.mkopo.light.product.request;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public record UpdateProductRequest(
@@ -16,6 +17,12 @@ public record UpdateProductRequest(
 
         List<String> tenureIds,
 
-        List<String> feeIds
+        List<String> feeIds,
+
+        @NotNull(message = "Minimum product amount cannot be null")
+        BigDecimal minimumProductAmount,
+
+        @NotNull(message = "Maximum product amount cannot be null")
+        BigDecimal maximumProductAmount
 ) {
 }

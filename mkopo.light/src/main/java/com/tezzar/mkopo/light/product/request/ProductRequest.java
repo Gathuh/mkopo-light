@@ -32,6 +32,8 @@ public record ProductRequest(
                         .productName(productRequest.productName())
                         .productDescription(productRequest.productDescription())
                         .capitalized(productRequest.capitalized())
+                        .minimumProductAmount(productRequest.minimumProductAmount())
+                        .maximumProductAmount(productRequest.maximumProductAmount())
                         .build();
         }
 }

@@ -1,8 +1,8 @@
 package com.tezzar.mkopo.light.tenure;
 
-import com.tezzar.mkopo.light.fees.response.FeeResponse;
 import com.tezzar.mkopo.light.tenure.request.TenureRequest;
 import com.tezzar.mkopo.light.tenure.request.UpdateTenureRequest;
+import com.tezzar.mkopo.light.tenure.response.TenureFeeResponse;
 import com.tezzar.mkopo.light.tenure.response.TenureResponse;
 
 import java.util.List;
@@ -15,5 +15,5 @@ public interface TenureService {
     void softDelete(String id);
     List<TenureEntity> findAllByIds(List<String> ids);
     TenureEntity findEntityById(String id);
-    List<FeeResponse> getFeesByTenure(String tenureId);
+    List<TenureFeeResponse> getFeesByTenure(String tenureId);
 }

@@ -46,9 +46,11 @@ public class TenureEntity {
     @Enumerated(EnumType.STRING)
     private TenureStatus status;
 
+    @Builder.Default
     @OneToMany(mappedBy = "tenure", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<TenureFee> tenureFees = new ArrayList<>();
 
+    @Builder.Default
     @OneToMany(mappedBy = "tenure", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProductTenureOption> productTenureOptions = new ArrayList<>();
 
