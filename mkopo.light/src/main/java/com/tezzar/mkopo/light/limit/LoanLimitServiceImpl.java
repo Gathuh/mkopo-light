@@ -1,5 +1,6 @@
 package com.tezzar.mkopo.light.limit;
 
+import com.tezzar.mkopo.light.client.CustomerProfileClient;
 import com.tezzar.mkopo.light.client.UserClient;
 import com.tezzar.mkopo.light.client.dto.UserResponse;
 import com.tezzar.mkopo.light.client.dto.UserRole;
@@ -23,7 +24,7 @@ import java.util.Objects;
 public class LoanLimitServiceImpl implements LoanLimitService {
 
     private final LoanLimitRepository loanLimitRepository;
-    private final UserClient userClient;
+    private final CustomerProfileClient customerProfileClient;
 
     @Override
     @Transactional
@@ -121,16 +122,12 @@ public class LoanLimitServiceImpl implements LoanLimitService {
     }
 
     private void validateActiveCustomer(String customerId) {
-        UserResponse user = userClient.getUserById(customerId).result();
-        if (user == null) {
+        var customer = customerProfileClient.getProfile(customerId).result();
+        if (customer == null) {
             throw new ResourceNotFoundException("User", customerId);
         }
-        if (user.role() != UserRole.CUSTOMER) {
-            throw new BusinessValidationException("User must have CUSTOMER role");
-        }
-        if (user.status() != UserStatus.ACTIVE) {
-            throw new BusinessValidationException("Customer account must be ACTIVE");
-        }
+
+
     }
 
     private LoanLimit getLimitOrThrow(String customerId) {
