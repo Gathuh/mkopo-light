@@ -1,6 +1,7 @@
 package com.tezzar.mkopo.light.loan.account;
 
 import com.tezzar.mkopo.light.controllerresponse.MessageAndResultResponse;
+import com.tezzar.mkopo.light.loan.account.response.LoanAccountChargeResponse;
 import com.tezzar.mkopo.light.loan.account.response.LoanAccountResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -20,6 +21,7 @@ import java.util.List;
 public class LoanAccountController {
 
     private final LoanAccountService loanAccountService;
+    private final LoanAccountChargeService loanAccountChargeService;
 
     @GetMapping("/{id}")
     @Operation(summary = "Get loan account by ID")
@@ -28,6 +30,15 @@ public class LoanAccountController {
         return ResponseEntity.ok(MessageAndResultResponse.success(
                 loanAccountService.findById(id),
                 "Loan account retrieved successfully"));
+    }
+
+    @GetMapping("/{id}/charges")
+    @Operation(summary = "Get servicing charges for a loan account")
+    public ResponseEntity<MessageAndResultResponse<List<LoanAccountChargeResponse>>> getCharges(
+            @PathVariable String id) {
+        return ResponseEntity.ok(MessageAndResultResponse.success(
+                loanAccountChargeService.findByLoanAccountId(id),
+                "Loan account charges retrieved successfully"));
     }
 
     @GetMapping("/application/{applicationId}")

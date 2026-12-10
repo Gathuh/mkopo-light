@@ -48,6 +48,15 @@ public class NotificationLog {
 
     private String failureReason;
 
+    private String sourceEventId;
+
+    @Column(nullable = false)
+    private int deliveryAttemptCount;
+
+    private LocalDateTime lastAttemptAt;
+
+    private LocalDateTime nextRetryAt;
+
     private LocalDateTime sentAt;
 
     @PrePersist

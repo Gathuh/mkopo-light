@@ -1,6 +1,5 @@
 package com.tezzar.notifications.kafka;
 
-import com.tezzar.notifications.domain.enums.LoanEventType;
 import com.tezzar.notifications.service.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -8,11 +7,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
@@ -26,8 +24,8 @@ class LoanEventConsumerTest {
     private LoanEventConsumer consumer;
 
     @Test
-    void consumePassesEventToNotificationService() {
-        LoanEventMessage event = sampleEvent();
+    void consumePassesEnvelopeToNotificationService() {
+        LifecycleEventEnvelope event = sampleEvent();
 
         consumer.consume(event, "loan-events", 0, 10L);
 
@@ -35,25 +33,20 @@ class LoanEventConsumerTest {
     }
 
     @Test
-    void consumeSwallowsServiceExceptions() {
-        LoanEventMessage event = sampleEvent();
+    void consumePropagatesServiceExceptionsForKafkaRetryAndDltHandling() {
+        LifecycleEventEnvelope event = sampleEvent();
         doThrow(new RuntimeException("channel down")).when(notificationService).processEvent(event);
 
-        assertDoesNotThrow(() -> consumer.consume(event, "loan-events", 0, 11L));
+        assertThrows(RuntimeException.class,
+                () -> consumer.consume(event, "loan-events", 0, 11L));
     }
 
-    private LoanEventMessage sampleEvent() {
-        return new LoanEventMessage(
-                LoanEventType.LOAN_OVERDUE,
-                "loan-1",
-                "customer-1",
-                "Starter Loan",
-                new BigDecimal("1000.00"),
-                new BigDecimal("300.00"),
-                null,
-                LocalDate.now().plusDays(2),
-                "approver-1",
-                LocalDateTime.now()
-        );
+    private LifecycleEventEnvelope sampleEvent() {
+        return new LifecycleEventEnvelope(
+                "event-1", 1, "loan.account.overdue", Instant.now(), "mkopo.light", "application-1",
+                new LifecycleEventEnvelope.EventAggregate("LOAN_ACCOUNT", "loan-1"),
+                "application-1", new LifecycleEventEnvelope.EventActor("SYSTEM", null),
+                Map.of("loanAccountId", "loan-1", "customerId", "customer-1", "productId", "product-1",
+                        "productName", "Starter Loan", "outstandingBalance", "300.00"));
     }
 }

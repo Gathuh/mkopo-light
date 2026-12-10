@@ -3,6 +3,7 @@ package com.tezzar.mkopo.light.loan.pricing;
 import com.tezzar.mkopo.light.exception.BusinessValidationException;
 import com.tezzar.mkopo.light.fees.FeeEntity;
 import com.tezzar.mkopo.light.fees.enums.CalculationType;
+import com.tezzar.mkopo.light.fees.enums.FeeRecurrence;
 import com.tezzar.mkopo.light.fees.enums.FeeStatus;
 import com.tezzar.mkopo.light.fees.enums.FeeTiming;
 import com.tezzar.mkopo.light.fees.enums.FeeType;
@@ -472,6 +473,15 @@ public class ProductTenurePricingServiceImpl implements ProductTenurePricingServ
         return value.setScale(MONEY_SCALE, ROUNDING);
     }
 
+    private static FeeRecurrence resolveRecurrence(FeeEntity fee) {
+        if (fee.getRecurrence() != null) {
+            return fee.getRecurrence();
+        }
+        return fee.getFeeType() == FeeType.DAILY_FEE
+                ? FeeRecurrence.DAILY
+                : FeeRecurrence.ONCE;
+    }
+
     private record AmountRange(BigDecimal minimumAmount, BigDecimal maximumAmount) {
     }
 
@@ -505,6 +515,8 @@ public class ProductTenurePricingServiceImpl implements ProductTenurePricingServ
                     fee.getTiming(),
                     resolvedFee.configuredValue(),
                     calculatedAmount,
+                    fee.getTriggerDays(),
+                    resolveRecurrence(fee),
                     capitalized(),
                     contingent,
                     includedInTotalRepayable,

@@ -1,13 +1,21 @@
 package com.tezzar.notifications.service;
 
-import com.tezzar.notifications.channel.NotificationSender;
 import com.tezzar.notifications.channel.NotificationMessage;
+import com.tezzar.notifications.channel.NotificationSender;
+import com.tezzar.notifications.client.SecurityCustomerProfileClient;
+import com.tezzar.notifications.client.dto.ApiResponse;
+import com.tezzar.notifications.client.dto.CustomerNotificationContact;
+import com.tezzar.notifications.domain.NotificationEventInbox;
 import com.tezzar.notifications.domain.NotificationLog;
 import com.tezzar.notifications.domain.NotificationRule;
 import com.tezzar.notifications.domain.NotificationTemplate;
 import com.tezzar.notifications.domain.enums.LoanEventType;
+import com.tezzar.notifications.domain.enums.NotificationChannel;
 import com.tezzar.notifications.domain.enums.NotificationStatus;
+import com.tezzar.notifications.kafka.LifecycleEventEnvelope;
+import com.tezzar.notifications.kafka.LifecycleEventMapper;
 import com.tezzar.notifications.kafka.LoanEventMessage;
+import com.tezzar.notifications.repository.NotificationEventInboxRepository;
 import com.tezzar.notifications.repository.NotificationLogRepository;
 import com.tezzar.notifications.repository.NotificationRuleRepository;
 import com.tezzar.notifications.repository.NotificationTemplateRepository;
@@ -15,8 +23,10 @@ import com.tezzar.notifications.template.TemplateEngine;
 import com.tezzar.notifications.template.TemplateVariableBuilder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -28,89 +38,194 @@ public class NotificationServiceImpl implements NotificationService {
     private final NotificationTemplateRepository templateRepository;
     private final NotificationRuleRepository ruleRepository;
     private final NotificationLogRepository logRepository;
+    private final NotificationEventInboxRepository inboxRepository;
+    private final LifecycleEventMapper eventMapper;
+    private final SecurityCustomerProfileClient customerProfileClient;
     private final TemplateEngine templateEngine;
     private final TemplateVariableBuilder variableBuilder;
     private final List<NotificationSender> channels;
 
     @Override
-    public void processEvent(LoanEventMessage event) {
-        List<NotificationRule> rules = ruleRepository
-                .findByEventTypeAndEnabledTrue(event.eventType());
-
-        if (rules.isEmpty()) {
-            log.info("No active rules for event type: {}", event.eventType());
+    public void processEvent(LifecycleEventEnvelope envelope) {
+        if (envelope.eventId() == null || envelope.eventId().isBlank()) {
+            throw new IllegalArgumentException("Loan event must include an eventId");
+        }
+        if (isAlreadyProcessed(envelope)) {
             return;
         }
 
-        Map<String, String> variables = variableBuilder.buildFrom(event);
+        LoanEventMessage event = eventMapper.map(envelope).orElse(null);
+        if (event == null) {
+            markProcessed(envelope.eventId());
+            log.debug("No notification mapping for lending event type={}", envelope.eventType());
+            return;
+        }
 
+        List<NotificationRule> rules = ruleRepository.findByEventTypeAndEnabledTrue(event.eventType());
+        if (rules.isEmpty()) {
+            markProcessed(envelope.eventId());
+            return;
+        }
+
+        CustomerNotificationContact contact = loadContact(event.customerId());
+        Map<String, String> variables = variableBuilder.buildFrom(event);
         for (NotificationRule rule : rules) {
-            templateRepository
-                    .findByEventTypeAndChannelAndActiveTrue(rule.getEventType(), rule.getChannel())
-                    .ifPresentOrElse(
-                            template -> dispatch(event, template, variables, rule.getChannel()),
-                            () -> log.warn("No active template found for event={} channel={}",
-                                    rule.getEventType(), rule.getChannel())
-                    );
+            if (!matches(rule, event, contact)) {
+                continue;
+            }
+            templateRepository.findByEventTypeAndChannelAndActiveTrue(event.eventType(), rule.getChannel())
+                    .ifPresent(template -> dispatch(envelope.eventId(), event, contact, template, variables, rule.getChannel()));
+        }
+        markProcessed(envelope.eventId());
+    }
+
+    private boolean isAlreadyProcessed(LifecycleEventEnvelope envelope) {
+        return inboxRepository.findByEventId(envelope.eventId())
+                .map(inbox -> inbox.getProcessedAt() != null)
+                .orElseGet(() -> createInbox(envelope));
+    }
+
+    private boolean createInbox(LifecycleEventEnvelope envelope) {
+        try {
+            inboxRepository.saveAndFlush(NotificationEventInbox.builder()
+                    .eventId(envelope.eventId())
+                    .eventType(envelope.eventType())
+                    .receivedAt(LocalDateTime.now())
+                    .build());
+            return false;
+        } catch (DataIntegrityViolationException duplicate) {
+            return inboxRepository.findByEventId(envelope.eventId())
+                    .map(inbox -> inbox.getProcessedAt() != null)
+                    .orElseThrow(() -> duplicate);
         }
     }
 
-    private void dispatch(LoanEventMessage event, NotificationTemplate template,
-                          Map<String, String> variables,
-                          com.tezzar.notifications.domain.enums.NotificationChannel channel) {
+    private void markProcessed(String eventId) {
+        inboxRepository.findByEventId(eventId).ifPresent(inbox -> {
+            inbox.setProcessedAt(LocalDateTime.now());
+            inboxRepository.save(inbox);
+        });
+    }
 
-        String resolvedSubject = templateEngine.resolve(template.getSubject(), variables);
-        String resolvedBody = templateEngine.resolve(template.getBody(), variables);
+    private CustomerNotificationContact loadContact(String customerId) {
+        ApiResponse<CustomerNotificationContact> response = customerProfileClient.getNotificationContact(customerId);
+        if (response == null || response.result() == null) {
+            throw new IllegalStateException("Security returned no notification contact for customer " + customerId);
+        }
+        return response.result();
+    }
 
-        String recipient = resolveRecipient(event, channel);
+    private boolean matches(NotificationRule rule, LoanEventMessage event, CustomerNotificationContact contact) {
+        return (rule.getProductId() == null || rule.getProductId().equals(event.productId()))
+                && (rule.getCustomerSegment() == null
+                || rule.getCustomerSegment().equalsIgnoreCase(contact.customerSegment()));
+    }
 
-        NotificationMessage message = new NotificationMessage(
-                event.loanId(), event.customerId(),
-                recipient, resolvedSubject, resolvedBody);
+    private void dispatch(String sourceEventId, LoanEventMessage event, CustomerNotificationContact contact,
+                          NotificationTemplate template, Map<String, String> variables,
+                          NotificationChannel channel) {
+        String subject = templateEngine.resolve(template.getSubject(), variables);
+        String body = templateEngine.resolve(template.getBody(), variables);
+        List<String> recipients = recipientsFor(channel, contact);
+        if (recipients.isEmpty()) {
+            recordSkipped(sourceEventId, event, channel, subject, body,
+                    "Customer has no enabled " + channel + " recipient");
+            return;
+        }
+        for (String recipient : recipients) {
+            deliver(sourceEventId, event, channel, recipient, subject, body);
+        }
+    }
 
-        NotificationLog logEntry = NotificationLog.builder()
+    private List<String> recipientsFor(NotificationChannel channel, CustomerNotificationContact contact) {
+        return switch (channel) {
+            case EMAIL -> contact.emailNotificationsEnabled() && hasText(contact.email())
+                    ? List.of(contact.email()) : List.of();
+            case SMS -> contact.smsNotificationsEnabled() && hasText(contact.phoneNumber())
+                    ? List.of(contact.phoneNumber()) : List.of();
+            case PUSH -> contact.pushNotificationsEnabled() && contact.deviceTokens() != null
+                    ? contact.deviceTokens().stream().filter(this::hasText).distinct().toList() : List.of();
+        };
+    }
+
+    private void deliver(String sourceEventId, LoanEventMessage event, NotificationChannel channel,
+                         String recipient, String subject, String body) {
+        NotificationLog entry = logRepository.findBySourceEventIdAndChannelAndRecipient(sourceEventId, channel, recipient)
+                .orElseGet(() -> NotificationLog.builder()
+                        .loanId(event.loanId())
+                        .customerId(event.customerId())
+                        .eventType(event.eventType())
+                        .channel(channel)
+                        .recipient(recipient)
+                        .subject(subject)
+                        .body(body)
+                        .sourceEventId(sourceEventId)
+                        .status(NotificationStatus.PENDING)
+                        .build());
+        if (entry.getStatus() == NotificationStatus.SENT) {
+            return;
+        }
+
+        LocalDateTime attemptAt = LocalDateTime.now();
+        entry.setDeliveryAttemptCount(entry.getDeliveryAttemptCount() + 1);
+        entry.setLastAttemptAt(attemptAt);
+        entry.setNextRetryAt(attemptAt.plusSeconds(1));
+        entry.setStatus(NotificationStatus.PENDING);
+        logRepository.saveAndFlush(entry);
+
+        NotificationSender sender = channels.stream()
+                .filter(candidate -> candidate.supportedChannel() == channel)
+                .findFirst()
+                .orElse(null);
+        if (sender == null) {
+            entry.setStatus(NotificationStatus.SKIPPED);
+            entry.setFailureReason("No channel implementation found for: " + channel);
+            entry.setNextRetryAt(null);
+            logRepository.save(entry);
+            return;
+        }
+
+        try {
+            sender.send(new NotificationMessage(event.loanId(), event.customerId(), recipient, subject, body));
+            entry.setStatus(NotificationStatus.SENT);
+            entry.setFailureReason(null);
+            entry.setNextRetryAt(null);
+            entry.setSentAt(LocalDateTime.now());
+            logRepository.save(entry);
+        } catch (RuntimeException exception) {
+            entry.setStatus(NotificationStatus.FAILED);
+            entry.setFailureReason(trimFailureReason(exception.getMessage()));
+            logRepository.saveAndFlush(entry);
+            throw exception;
+        }
+    }
+
+    private void recordSkipped(String sourceEventId, LoanEventMessage event, NotificationChannel channel,
+                               String subject, String body, String reason) {
+        NotificationLog entry = NotificationLog.builder()
                 .loanId(event.loanId())
                 .customerId(event.customerId())
                 .eventType(event.eventType())
                 .channel(channel)
-                .recipient(recipient)
-                .subject(resolvedSubject)
-                .body(resolvedBody)
-                .status(NotificationStatus.PENDING)
+                .subject(subject)
+                .body(body)
+                .sourceEventId(sourceEventId)
+                .status(NotificationStatus.SKIPPED)
+                .failureReason(reason)
+                .deliveryAttemptCount(0)
                 .build();
-
-        channels.stream()
-                .filter(c -> c.supportedChannel().equals(channel))
-                .findFirst()
-                .ifPresentOrElse(
-                        c -> {
-                            try {
-                                c.send(message);
-                                logEntry.setStatus(NotificationStatus.SENT);
-                            } catch (Exception ex) {
-                                logEntry.setStatus(NotificationStatus.FAILED);
-                                logEntry.setFailureReason(ex.getMessage());
-                                log.error("Channel {} failed for loan {}: {}",
-                                        channel, event.loanId(), ex.getMessage());
-                            }
-                        },
-                        () -> {
-                            logEntry.setStatus(NotificationStatus.SKIPPED);
-                            logEntry.setFailureReason("No channel implementation found for: " + channel);
-                            log.warn("No channel implementation for: {}", channel);
-                        }
-                );
-
-        logRepository.save(logEntry);
+        logRepository.save(entry);
     }
 
-    private String resolveRecipient(LoanEventMessage event,
-                                    com.tezzar.notifications.domain.enums.NotificationChannel channel) {
-        return switch (channel) {
-            case EMAIL -> event.customerId() + "@placeholder.com";
-            case SMS   -> event.customerId();
-            case PUSH  -> event.customerId();
-        };
+    private String trimFailureReason(String message) {
+        if (message == null) {
+            return "Delivery failed";
+        }
+        return message.length() <= 255 ? message : message.substring(0, 255);
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     @Override

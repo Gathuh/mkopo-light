@@ -23,6 +23,7 @@ import com.tezzar.mkopo.light.loan.pricing.request.ProductTenurePricingRequest;
 import com.tezzar.mkopo.light.loan.pricing.response.EffectiveLoanTermsResponse;
 import com.tezzar.mkopo.light.loan.pricing.response.PricingInstallmentResponse;
 import com.tezzar.mkopo.light.loan.pricing.response.ResolvedFeeResponse;
+import com.tezzar.mkopo.light.outbox.LifecycleOutboxWriter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -33,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -58,6 +60,7 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     private final DisbursementService disbursementService;
     private final CustomerProfileClient customerProfileClient;
     private final UserClient userClient;
+    private final LifecycleOutboxWriter outboxWriter;
 
     @Override
     @Transactional
@@ -109,7 +112,26 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
         snapshotTerms(application, terms);
 
-        return LoanApplicationResponse.fromEntity(loanApplicationRepository.save(application));
+        LoanApplication savedApplication = loanApplicationRepository.save(application);
+        outboxWriter.enqueue(
+                "loan.application.submitted",
+                "LOAN_APPLICATION",
+                savedApplication.getId(),
+                savedApplication.getId(),
+                null,
+                Map.of(
+                        "applicationId", savedApplication.getId(),
+                        "customerId", savedApplication.getCustomerId(),
+                        "productId", savedApplication.getProductId(),
+                        "productName", savedApplication.getProductName(),
+                        "requestedPrincipal", savedApplication.getRequestedPrincipal().toPlainString(),
+                        "netDisbursement", savedApplication.getNetDisbursement().toPlainString(),
+                        "totalRepayable", savedApplication.getTotalRepayable().toPlainString(),
+                        "maturityDate", savedApplication.getMaturityDate().toString(),
+                        "fromStatus", "DRAFT",
+                        "toStatus", savedApplication.getStatus().name()),
+                savedApplication.getId() + ":submitted");
+        return LoanApplicationResponse.fromEntity(savedApplication);
     }
 
     @Override
@@ -162,6 +184,7 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         validateLoanOfficerOrAdmin(request.approvedByUserId());
 
         LoanApplication application = getApplicationForUpdateOrThrow(id);
+        LoanApplicationStatus statusBeforeApproval = application.getStatus();
 
         if (application.getStatus() == LoanApplicationStatus.DISBURSED) {
             if (!request.approvedByUserId().equals(application.getApprovedByUserId())) {
@@ -188,7 +211,44 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         application.setDisbursedAt(account.getDisbursedAt());
         application.setStatus(LoanApplicationStatus.DISBURSED);
 
-        return LoanApplicationResponse.fromEntity(loanApplicationRepository.save(application));
+        LoanApplication savedApplication = loanApplicationRepository.save(application);
+        outboxWriter.enqueue(
+                "loan.application.approved",
+                "LOAN_APPLICATION",
+                savedApplication.getId(),
+                savedApplication.getId(),
+                savedApplication.getApprovedByUserId(),
+                Map.of(
+                        "applicationId", savedApplication.getId(),
+                        "applicationNumber", savedApplication.getApplicationNumber(),
+                        "customerId", savedApplication.getCustomerId(),
+                        "productId", savedApplication.getProductId(),
+                        "productName", savedApplication.getProductName(),
+                        "fromStatus", statusBeforeApproval.name(),
+                        "toStatus", "APPROVED",
+                        "approvedAt", savedApplication.getApprovedAt().toString(),
+                        "netDisbursement", savedApplication.getNetDisbursement().toPlainString(),
+                        "totalRepayable", savedApplication.getTotalRepayable().toPlainString()),
+                savedApplication.getId() + ":approved");
+        outboxWriter.enqueue(
+                "loan.disbursed",
+                "LOAN_ACCOUNT",
+                account.getId(),
+                savedApplication.getId(),
+                savedApplication.getApprovedByUserId(),
+                Map.of(
+                        "applicationId", savedApplication.getId(),
+                        "loanAccountId", account.getId(),
+                        "accountNumber", account.getAccountNumber(),
+                        "customerId", account.getCustomerId(),
+                        "productId", account.getProductId(),
+                        "productName", account.getProductName(),
+                        "principalAmount", account.getPrincipalAmount().toPlainString(),
+                        "netDisbursement", account.getNetDisbursement().toPlainString(),
+                        "totalRepayable", account.getTotalRepayable().toPlainString(),
+                        "disbursedAt", account.getDisbursedAt().toString()),
+                savedApplication.getId() + ":disbursed");
+        return LoanApplicationResponse.fromEntity(savedApplication);
     }
 
     @Override
@@ -207,7 +267,22 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 application.getCustomerId(),
                 application.getReservedAmount());
 
-        return LoanApplicationResponse.fromEntity(loanApplicationRepository.save(application));
+        LoanApplication savedApplication = loanApplicationRepository.save(application);
+        outboxWriter.enqueue(
+                "loan.application.rejected",
+                "LOAN_APPLICATION",
+                savedApplication.getId(),
+                savedApplication.getId(),
+                savedApplication.getRejectedByUserId(),
+                Map.of(
+                        "applicationId", savedApplication.getId(),
+                        "customerId", savedApplication.getCustomerId(),
+                        "productId", savedApplication.getProductId(),
+                        "productName", savedApplication.getProductName(),
+                        "toStatus", savedApplication.getStatus().name(),
+                        "rejectionReason", savedApplication.getRejectionReason()),
+                savedApplication.getId() + ":rejected");
+        return LoanApplicationResponse.fromEntity(savedApplication);
     }
 
     @Override
@@ -228,7 +303,22 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 application.getCustomerId(),
                 application.getReservedAmount());
 
-        return LoanApplicationResponse.fromEntity(loanApplicationRepository.save(application));
+        LoanApplication savedApplication = loanApplicationRepository.save(application);
+        outboxWriter.enqueue(
+                "loan.application.cancelled",
+                "LOAN_APPLICATION",
+                savedApplication.getId(),
+                savedApplication.getId(),
+                savedApplication.getCancelledByUserId(),
+                Map.of(
+                        "applicationId", savedApplication.getId(),
+                        "customerId", savedApplication.getCustomerId(),
+                        "productId", savedApplication.getProductId(),
+                        "productName", savedApplication.getProductName(),
+                        "toStatus", savedApplication.getStatus().name(),
+                        "cancellationReason", savedApplication.getCancellationReason()),
+                savedApplication.getId() + ":cancelled");
+        return LoanApplicationResponse.fromEntity(savedApplication);
     }
 
     private CustomerProfileClientResponse getVerifiedCustomerProfile(String customerId) {
@@ -306,6 +396,8 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                     .timing(fee.timing())
                     .configuredValue(fee.configuredValue())
                     .calculatedAmount(fee.calculatedAmount())
+                    .triggerDays(fee.triggerDays())
+                    .recurrence(fee.recurrence())
                     .capitalized(fee.capitalized())
                     .contingent(fee.contingent())
                     .includedInTotalRepayable(fee.includedInTotalRepayable())

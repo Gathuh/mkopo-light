@@ -2,6 +2,7 @@ package com.tezzar.mkopo.light.fees;
 
 import com.tezzar.mkopo.light.fees.enums.CalculationType;
 import com.tezzar.mkopo.light.fees.enums.FeeTiming;
+import com.tezzar.mkopo.light.fees.enums.FeeRecurrence;
 import com.tezzar.mkopo.light.fees.enums.FeeStatus;
 import com.tezzar.mkopo.light.fees.enums.FeeType;
 import com.tezzar.mkopo.light.jointables.FeeTiered;
@@ -43,6 +44,9 @@ public class FeeEntity {
     private Integer triggerDays;
 
     @Enumerated(EnumType.STRING)
+    private FeeRecurrence recurrence;
+
+    @Enumerated(EnumType.STRING)
     private FeeStatus status;
 
     @Builder.Default
@@ -68,8 +72,14 @@ public class FeeEntity {
         if (this.status == null) {
             this.status = FeeStatus.ACTIVE;
         }
-        createdAt=LocalDateTime.now();
+        if (this.recurrence == null) {
+            this.recurrence = this.feeType == FeeType.DAILY_FEE
+                    ? FeeRecurrence.DAILY
+                    : FeeRecurrence.ONCE;
+        }
+        createdAt = LocalDateTime.now();
     }
+
     @PreUpdate
     public void update() {
         lastUpdatedAt = LocalDateTime.now();

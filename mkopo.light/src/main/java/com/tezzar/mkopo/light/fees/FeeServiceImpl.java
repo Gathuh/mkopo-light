@@ -44,6 +44,7 @@ public class FeeServiceImpl implements FeeService {
         fee.setValue(request.value());
         fee.setTiming(request.timing());
         fee.setTriggerDays(request.triggerDays());
+        fee.setRecurrence(request.recurrence());
         return FeeResponse.fromEntity(feeRepository.save(fee));
     }
 

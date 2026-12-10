@@ -2,14 +2,18 @@ package com.tezzar.security.customer;
 
 import com.tezzar.security.common.ApiResponse;
 import com.tezzar.security.customer.request.CreateCustomerProfileRequest;
+import com.tezzar.security.customer.request.RegisterCustomerDeviceTokenRequest;
 import com.tezzar.security.customer.request.UpdateCustomerProfileRequest;
+import com.tezzar.security.customer.response.CustomerDeviceTokenResponse;
 import com.tezzar.security.customer.response.CustomerProfileResponse;
+import com.tezzar.security.customer.response.CustomerNotificationContactResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,6 +31,7 @@ import java.util.List;
 public class CustomerProfileController {
 
     private final CustomerProfileService customerProfileService;
+    private final CustomerDeviceTokenService customerDeviceTokenService;
 
     @PostMapping
     @Operation(summary = "Create a customer profile",
@@ -45,6 +50,34 @@ public class CustomerProfileController {
         return ResponseEntity.ok(ApiResponse.success(
                 customerProfileService.findById(id),
                 "Customer profile retrieved successfully"));
+    }
+
+    @GetMapping("/{id}/notification-contact")
+    @Operation(summary = "Get the minimal internal notification contact for a customer profile")
+    public ResponseEntity<ApiResponse<CustomerNotificationContactResponse>> getNotificationContact(
+            @PathVariable String id) {
+        return ResponseEntity.ok(ApiResponse.success(
+                customerProfileService.findNotificationContact(id),
+                "Customer notification contact retrieved successfully"));
+    }
+
+    @PostMapping("/{id}/device-tokens")
+    @Operation(summary = "Register or refresh a customer device token")
+    public ResponseEntity<ApiResponse<CustomerDeviceTokenResponse>> registerDeviceToken(
+            @PathVariable String id,
+            @Valid @RequestBody RegisterCustomerDeviceTokenRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+                customerDeviceTokenService.register(id, request),
+                "Customer device token registered successfully"));
+    }
+
+    @DeleteMapping("/{id}/device-tokens/{tokenId}")
+    @Operation(summary = "Revoke a customer device token")
+    public ResponseEntity<Void> revokeDeviceToken(
+            @PathVariable String id,
+            @PathVariable String tokenId) {
+        customerDeviceTokenService.revoke(id, tokenId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/user/{userId}")

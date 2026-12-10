@@ -3,6 +3,7 @@ package com.tezzar.security.customer;
 import com.tezzar.security.customer.request.CreateCustomerProfileRequest;
 import com.tezzar.security.customer.request.UpdateCustomerProfileRequest;
 import com.tezzar.security.customer.response.CustomerProfileResponse;
+import com.tezzar.security.customer.response.CustomerNotificationContactResponse;
 import com.tezzar.security.exception.DuplicateResourceException;
 import com.tezzar.security.exception.ResourceNotFoundException;
 import com.tezzar.security.user.UserEntity;
@@ -22,6 +23,7 @@ public class CustomerProfileServiceImpl implements CustomerProfileService {
 
     private final CustomerProfileRepository customerProfileRepository;
     private final UserService userService;
+    private final CustomerDeviceTokenService deviceTokenService;
 
     @Override
     @Transactional
@@ -63,6 +65,21 @@ public class CustomerProfileServiceImpl implements CustomerProfileService {
     @Transactional(readOnly = true)
     public CustomerProfileResponse findById(String id) {
         return CustomerProfileResponse.fromEntity(getProfileOrThrow(id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CustomerNotificationContactResponse findNotificationContact(String id) {
+        CustomerProfile profile = getProfileOrThrow(id);
+        UserEntity user = userService.findEntityById(profile.getUserId());
+        return new CustomerNotificationContactResponse(
+                profile.getId(), profile.getUserId(), profile.getCustomerSegment().name(),
+                user.getEmail(), user.getPhoneNumber(),
+                Boolean.TRUE.equals(profile.getEmailNotificationsEnabled()),
+                Boolean.TRUE.equals(profile.getSmsNotificationsEnabled()),
+                Boolean.TRUE.equals(profile.getPushNotificationsEnabled()),
+                profile.getPreferredNotificationChannel().name(),
+                deviceTokenService.findActiveTokens(profile.getId()));
     }
 
     @Override

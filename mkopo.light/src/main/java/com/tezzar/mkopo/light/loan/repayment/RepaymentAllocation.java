@@ -22,13 +22,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 
 @Entity
-@Table(
-        name = "repayment_allocations",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_repayment_installment_allocation",
-                columnNames = {"repayment_id", "installment_id", "allocation_type"}
-        )
-)
+@Table(name = "repayment_allocations")
 @Getter
 @Setter
 @Builder
@@ -44,8 +38,11 @@ public class RepaymentAllocation {
     @JoinColumn(name = "repayment_id", nullable = false)
     private Repayment repayment;
 
-    @Column(name = "installment_id", nullable = false)
+    @Column(name = "installment_id")
     private String installmentId;
+
+    @Column(name = "charge_id")
+    private String chargeId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "allocation_type", nullable = false)

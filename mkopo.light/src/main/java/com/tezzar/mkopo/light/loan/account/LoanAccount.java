@@ -116,6 +116,14 @@ public class LoanAccount {
     @OneToMany(mappedBy = "loanAccount", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<LoanAccountInstallment> installments = new ArrayList<>();
 
+    @Builder.Default
+    @OneToMany(mappedBy = "loanAccount", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<LoanAccountFeeSnapshot> feeSnapshots = new ArrayList<>();
+
+    @Builder.Default
+    @OneToMany(mappedBy = "loanAccount", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<LoanAccountCharge> charges = new ArrayList<>();
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 

@@ -1,6 +1,7 @@
 package com.tezzar.mkopo.light.loan.application;
 
 import com.tezzar.mkopo.light.fees.enums.CalculationType;
+import com.tezzar.mkopo.light.fees.enums.FeeRecurrence;
 import com.tezzar.mkopo.light.fees.enums.FeeTiming;
 import com.tezzar.mkopo.light.fees.enums.FeeType;
 import com.tezzar.mkopo.light.jointables.enums.FeeResolutionMode;
@@ -60,6 +61,11 @@ public class LoanApplicationFeeSnapshot {
 
     @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal calculatedAmount;
+
+    private Integer triggerDays;
+
+    @Enumerated(EnumType.STRING)
+    private FeeRecurrence recurrence;
 
     @Column(nullable = false)
     private Boolean capitalized;

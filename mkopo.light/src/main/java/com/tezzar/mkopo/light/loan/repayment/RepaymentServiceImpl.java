@@ -10,8 +10,11 @@ import com.tezzar.mkopo.light.exception.DuplicateResourceException;
 import com.tezzar.mkopo.light.exception.InvalidLoanStateException;
 import com.tezzar.mkopo.light.exception.ResourceNotFoundException;
 import com.tezzar.mkopo.light.limit.LoanLimitService;
+import com.tezzar.mkopo.light.loan.account.AccountChargeStatus;
 import com.tezzar.mkopo.light.loan.account.InstallmentStatus;
 import com.tezzar.mkopo.light.loan.account.LoanAccount;
+import com.tezzar.mkopo.light.loan.account.LoanAccountCharge;
+import com.tezzar.mkopo.light.loan.account.LoanAccountChargeRepository;
 import com.tezzar.mkopo.light.loan.account.LoanAccountInstallment;
 import com.tezzar.mkopo.light.loan.account.LoanAccountRepository;
 import com.tezzar.mkopo.light.loan.account.LoanAccountStatus;
@@ -20,16 +23,20 @@ import com.tezzar.mkopo.light.loan.repayment.enums.RepaymentChannel;
 import com.tezzar.mkopo.light.loan.repayment.enums.RepaymentStatus;
 import com.tezzar.mkopo.light.loan.repayment.request.PostRepaymentRequest;
 import com.tezzar.mkopo.light.loan.repayment.response.RepaymentResponse;
+import com.tezzar.mkopo.light.outbox.LifecycleOutboxWriter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -41,8 +48,11 @@ public class RepaymentServiceImpl implements RepaymentService {
 
     private final RepaymentRepository repaymentRepository;
     private final LoanAccountRepository loanAccountRepository;
+    private final LoanAccountChargeRepository loanAccountChargeRepository;
     private final LoanLimitService loanLimitService;
     private final UserClient userClient;
+    private final Clock clock;
+    private final LifecycleOutboxWriter outboxWriter;
 
     @Override
     @Transactional
@@ -64,6 +74,8 @@ public class RepaymentServiceImpl implements RepaymentService {
                     "Repayments are not allowed for account state: " + account.getStatus());
         }
 
+        LoanAccountStatus accountStatusBefore = account.getStatus();
+        BigDecimal balanceBeforePayment = account.getOutstandingBalance();
         BigDecimal paymentAmount = money(request.amount());
         if (paymentAmount.compareTo(account.getOutstandingBalance()) > 0) {
             throw new BusinessValidationException(
@@ -81,11 +93,18 @@ public class RepaymentServiceImpl implements RepaymentService {
                 .status(RepaymentStatus.POSTED)
                 .build();
 
-        AllocationTotals totals = allocateToInstallments(account, repayment, paymentAmount, request.paidAt());
+        LocalDate businessDate = LocalDate.now(clock);
+        ChargeAllocationTotals chargeTotals = allocateToCharges(account, repayment, paymentAmount, request.paidAt());
+        InstallmentAllocationTotals installmentTotals = allocateToInstallments(
+                account,
+                repayment,
+                chargeTotals.remainingAmount(),
+                request.paidAt(),
+                businessDate);
 
-        if (totals.unallocatedAmount().compareTo(ZERO) != 0) {
+        if (installmentTotals.unallocatedAmount().compareTo(ZERO) != 0) {
             throw new BusinessValidationException(
-                    "Payment could not be fully allocated to the account schedule");
+                    "Payment could not be fully allocated to the account balance");
         }
 
         account.setOutstandingBalance(money(
@@ -94,21 +113,75 @@ public class RepaymentServiceImpl implements RepaymentService {
 
         if (account.getOutstandingBalance().compareTo(ZERO) == 0) {
             account.setStatus(LoanAccountStatus.CLOSED);
+        } else if (hasOverdueInstallment(account, businessDate)) {
+            account.setStatus(LoanAccountStatus.OVERDUE);
+        } else {
+            account.setStatus(LoanAccountStatus.ACTIVE);
         }
 
-        if (totals.principalApplied().compareTo(ZERO) > 0) {
+        if (installmentTotals.principalApplied().compareTo(ZERO) > 0) {
             loanLimitService.reduceUtilizedExposure(
-                    account.getCustomerId(), totals.principalApplied());
+                    account.getCustomerId(), installmentTotals.principalApplied());
         }
 
-        repayment.setFeeAmountApplied(totals.feeApplied());
-        repayment.setPrincipalAmountApplied(totals.principalApplied());
+        repayment.setChargeAmountApplied(chargeTotals.chargeApplied());
+        repayment.setFeeAmountApplied(installmentTotals.feeApplied());
+        repayment.setPrincipalAmountApplied(installmentTotals.principalApplied());
         repayment.setBalanceAfterPayment(account.getOutstandingBalance());
         repayment.setAccountStatusAfterPayment(account.getStatus());
 
         loanAccountRepository.save(account);
         Repayment savedRepayment = repaymentRepository.save(repayment);
-
+        outboxWriter.enqueue(
+                "loan.repayment.posted",
+                "REPAYMENT",
+                savedRepayment.getId(),
+                account.getApplicationId(),
+                request.receivedByUserId(),
+                Map.ofEntries(
+                        Map.entry("repaymentId", savedRepayment.getId()),
+                        Map.entry("loanAccountId", account.getId()),
+                        Map.entry("customerId", account.getCustomerId()),
+                        Map.entry("productId", account.getProductId()),
+                        Map.entry("productName", account.getProductName()),
+                        Map.entry("amount", savedRepayment.getAmount().toPlainString()),
+                        Map.entry("channel", savedRepayment.getChannel().name()),
+                        Map.entry("provider", savedRepayment.getProvider().name()),
+                        Map.entry("providerReference", savedRepayment.getProviderReference()),
+                        Map.entry("paidAt", savedRepayment.getPaidAt().toString()),
+                        Map.entry("chargeAmountApplied", savedRepayment.getChargeAmountApplied().toPlainString()),
+                        Map.entry("feeAmountApplied", savedRepayment.getFeeAmountApplied().toPlainString()),
+                        Map.entry("principalAmountApplied", savedRepayment.getPrincipalAmountApplied().toPlainString()),
+                        Map.entry("balanceBeforePayment", balanceBeforePayment.toPlainString()),
+                        Map.entry("balanceAfterPayment", account.getOutstandingBalance().toPlainString()),
+                        Map.entry("accountStatusAfter", account.getStatus().name())),
+                savedRepayment.getId() + ":posted");
+        if (account.getStatus() == LoanAccountStatus.CLOSED) {
+            outboxWriter.enqueue(
+                    "loan.account.closed",
+                    "LOAN_ACCOUNT",
+                    account.getId(),
+                    account.getApplicationId(),
+                    request.receivedByUserId(),
+                    Map.of("loanAccountId", account.getId(), "customerId", account.getCustomerId(),
+                            "productId", account.getProductId(), "productName", account.getProductName(),
+                            "fromStatus", accountStatusBefore.name(), "toStatus", "CLOSED",
+                            "outstandingBalance", account.getOutstandingBalance().toPlainString(),
+                            "repaymentId", savedRepayment.getId()),
+                    savedRepayment.getId() + ":closed");
+        } else if (accountStatusBefore != account.getStatus()) {
+            outboxWriter.enqueue(
+                    "loan.account.status-changed",
+                    "LOAN_ACCOUNT",
+                    account.getId(),
+                    account.getApplicationId(),
+                    request.receivedByUserId(),
+                    Map.of("loanAccountId", account.getId(), "customerId", account.getCustomerId(),
+                            "productId", account.getProductId(), "productName", account.getProductName(),
+                            "fromStatus", accountStatusBefore.name(), "toStatus", account.getStatus().name(),
+                            "reason", "REPAYMENT", "repaymentId", savedRepayment.getId()),
+                    savedRepayment.getId() + ":status:" + account.getStatus());
+        }
         return RepaymentResponse.fromEntity(savedRepayment);
     }
 
@@ -120,11 +193,55 @@ public class RepaymentServiceImpl implements RepaymentService {
                 .toList();
     }
 
-    private AllocationTotals allocateToInstallments(
+    private ChargeAllocationTotals allocateToCharges(
             LoanAccount account,
             Repayment repayment,
             BigDecimal paymentAmount,
             LocalDateTime paidAt) {
+
+        BigDecimal remaining = paymentAmount;
+        BigDecimal chargeApplied = ZERO;
+
+        List<LoanAccountCharge> charges = loanAccountChargeRepository
+                .findByLoanAccountIdAndStatusOrderByDueDateAscChargeDateAsc(
+                        account.getId(), AccountChargeStatus.OUTSTANDING);
+
+        for (LoanAccountCharge charge : charges) {
+            if (remaining.compareTo(ZERO) <= 0) {
+                break;
+            }
+
+            BigDecimal allocation = minimum(remaining, charge.getOutstandingAmount());
+            if (allocation.compareTo(ZERO) <= 0) {
+                continue;
+            }
+
+            charge.setPaidAmount(money(charge.getPaidAmount().add(allocation)));
+            charge.setOutstandingAmount(money(charge.getOutstandingAmount().subtract(allocation)));
+            if (charge.getOutstandingAmount().compareTo(ZERO) == 0) {
+                charge.setStatus(AccountChargeStatus.PAID);
+                charge.setPaidAt(paidAt);
+            }
+
+            remaining = money(remaining.subtract(allocation));
+            chargeApplied = money(chargeApplied.add(allocation));
+            repayment.getAllocations().add(RepaymentAllocation.builder()
+                    .repayment(repayment)
+                    .chargeId(charge.getId())
+                    .allocationType(RepaymentAllocationType.CHARGE)
+                    .amount(allocation)
+                    .build());
+        }
+
+        return new ChargeAllocationTotals(chargeApplied, remaining);
+    }
+
+    private InstallmentAllocationTotals allocateToInstallments(
+            LoanAccount account,
+            Repayment repayment,
+            BigDecimal paymentAmount,
+            LocalDateTime paidAt,
+            LocalDate businessDate) {
 
         BigDecimal remaining = paymentAmount;
         BigDecimal feeApplied = ZERO;
@@ -174,15 +291,16 @@ public class RepaymentServiceImpl implements RepaymentService {
                         .build());
             }
 
-            updateInstallmentState(installment, paidAt);
+            updateInstallmentState(installment, paidAt, businessDate);
         }
 
-        return new AllocationTotals(feeApplied, principalApplied, remaining);
+        return new InstallmentAllocationTotals(feeApplied, principalApplied, remaining);
     }
 
     private void updateInstallmentState(
             LoanAccountInstallment installment,
-            LocalDateTime paidAt) {
+            LocalDateTime paidAt,
+            LocalDate businessDate) {
 
         BigDecimal totalPaid = money(
                 installment.getFeePaid().add(installment.getPrincipalPaid()));
@@ -195,9 +313,17 @@ public class RepaymentServiceImpl implements RepaymentService {
         if (installment.getOutstandingAmount().compareTo(ZERO) == 0) {
             installment.setStatus(InstallmentStatus.PAID);
             installment.setPaidAt(paidAt);
+        } else if (installment.getDueDate().isBefore(businessDate)) {
+            installment.setStatus(InstallmentStatus.OVERDUE);
         } else {
             installment.setStatus(InstallmentStatus.PARTIAL);
         }
+    }
+
+    private boolean hasOverdueInstallment(LoanAccount account, LocalDate businessDate) {
+        return account.getInstallments().stream()
+                .anyMatch(installment -> installment.getOutstandingAmount().compareTo(ZERO) > 0
+                        && installment.getDueDate().isBefore(businessDate));
     }
 
     private void validateChannelAndReceiver(PostRepaymentRequest request) {
@@ -244,7 +370,12 @@ public class RepaymentServiceImpl implements RepaymentService {
         return value.setScale(SCALE, ROUNDING);
     }
 
-    private record AllocationTotals(
+    private record ChargeAllocationTotals(
+            BigDecimal chargeApplied,
+            BigDecimal remainingAmount) {
+    }
+
+    private record InstallmentAllocationTotals(
             BigDecimal feeApplied,
             BigDecimal principalApplied,
             BigDecimal unallocatedAmount) {

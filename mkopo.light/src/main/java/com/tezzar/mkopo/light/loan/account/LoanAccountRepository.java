@@ -13,6 +13,7 @@ public interface LoanAccountRepository extends JpaRepository<LoanAccount, String
     boolean existsByApplicationId(String applicationId);
     Optional<LoanAccount> findByApplicationId(String applicationId);
     List<LoanAccount> findByCustomerIdOrderByDisbursedAtDesc(String customerId);
+    List<LoanAccount> findByStatusIn(List<LoanAccountStatus> statuses);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select account from LoanAccount account where account.id = :id")

@@ -3,6 +3,7 @@ package com.tezzar.mkopo.light.loan.account;
 import com.tezzar.mkopo.light.exception.ResourceNotFoundException;
 import com.tezzar.mkopo.light.limit.LoanLimitService;
 import com.tezzar.mkopo.light.loan.application.LoanApplication;
+import com.tezzar.mkopo.light.loan.application.LoanApplicationFeeSnapshot;
 import com.tezzar.mkopo.light.loan.application.LoanApplicationInstallmentSnapshot;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -52,6 +53,25 @@ public class DisbursementServiceImpl implements DisbursementService {
                 .disbursedAt(LocalDateTime.now())
                 .disbursedByUserId(application.getApprovedByUserId())
                 .build();
+
+        for (LoanApplicationFeeSnapshot snapshot : application.getFeeSnapshots()) {
+            account.getFeeSnapshots().add(LoanAccountFeeSnapshot.builder()
+                    .loanAccount(account)
+                    .sourceFeeId(snapshot.getFeeId())
+                    .feeType(snapshot.getFeeType())
+                    .calculationType(snapshot.getCalculationType())
+                    .timing(snapshot.getTiming())
+                    .configuredValue(snapshot.getConfiguredValue())
+                    .calculatedAmount(snapshot.getCalculatedAmount())
+                    .triggerDays(snapshot.getTriggerDays())
+                    .recurrence(snapshot.getRecurrence())
+                    .capitalized(snapshot.getCapitalized())
+                    .contingent(snapshot.getContingent())
+                    .includedInTotalRepayable(snapshot.getIncludedInTotalRepayable())
+                    .source(snapshot.getSource())
+                    .resolutionMode(snapshot.getResolutionMode())
+                    .build());
+        }
 
         for (LoanApplicationInstallmentSnapshot snapshot : application.getInstallmentSnapshots()) {
             account.getInstallments().add(LoanAccountInstallment.builder()

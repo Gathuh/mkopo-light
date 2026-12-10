@@ -1,6 +1,7 @@
 package com.tezzar.mkopo.light.loan.pricing.response;
 
 import com.tezzar.mkopo.light.fees.enums.CalculationType;
+import com.tezzar.mkopo.light.fees.enums.FeeRecurrence;
 import com.tezzar.mkopo.light.fees.enums.FeeTiming;
 import com.tezzar.mkopo.light.fees.enums.FeeType;
 import com.tezzar.mkopo.light.jointables.enums.FeeResolutionMode;
@@ -14,6 +15,8 @@ public record ResolvedFeeResponse(
         FeeTiming timing,
         BigDecimal configuredValue,
         BigDecimal calculatedAmount,
+        Integer triggerDays,
+        FeeRecurrence recurrence,
         boolean capitalized,
         boolean contingent,
         boolean includedInTotalRepayable,

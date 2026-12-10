@@ -14,6 +14,7 @@ public class TemplateVariableBuilder {
 
         vars.put("loanId", nullSafe(event.loanId()));
         vars.put("customerId", nullSafe(event.customerId()));
+        vars.put("productId", nullSafe(event.productId()));
         vars.put("productName", nullSafe(event.productName()));
         vars.put("principalAmount", event.principalAmount() != null
                 ? event.principalAmount().toPlainString() : "0");

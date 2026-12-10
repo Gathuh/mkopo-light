@@ -79,6 +79,9 @@ public class Repayment {
     private BigDecimal feeAmountApplied;
 
     @Column(nullable = false, precision = 19, scale = 4, updatable = false)
+    private BigDecimal chargeAmountApplied;
+
+    @Column(nullable = false, precision = 19, scale = 4, updatable = false)
     private BigDecimal principalAmountApplied;
 
     @Column(nullable = false, precision = 19, scale = 4, updatable = false)
