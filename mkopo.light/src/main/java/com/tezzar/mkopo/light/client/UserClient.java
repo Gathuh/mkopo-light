@@ -9,10 +9,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 @FeignClient(
         name = "security-service",
         contextId = "userClient",
-        fallback = UserClientFallback.class
+        fallback = UserClientFallback.class,
+        configuration = com.tezzar.mkopo.light.config.InternalServiceFeignConfig.class
 )
 public interface UserClient {
 
-    @GetMapping("/security/users/{id}")
+    @GetMapping("/security/internal/users/{id}")
     ClientApiResponse<UserResponse> getUserById(@PathVariable String id);
 }

@@ -7,13 +7,13 @@ import com.tezzar.security.customer.request.UpdateCustomerProfileRequest;
 import com.tezzar.security.customer.request.UpdateStatementNotificationPreferenceRequest;
 import com.tezzar.security.customer.response.CustomerDeviceTokenResponse;
 import com.tezzar.security.customer.response.CustomerProfileResponse;
-import com.tezzar.security.customer.response.CustomerNotificationContactResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,6 +45,7 @@ public class CustomerProfileController {
                         "Customer profile created successfully"));
     }
 
+    @PreAuthorize("@customerProfileAuthorization.canAccess(#id, authentication)")
     @GetMapping("/{id}")
     @Operation(summary = "Get customer profile by ID")
     public ResponseEntity<ApiResponse<CustomerProfileResponse>> getProfile(@PathVariable String id) {
@@ -53,15 +54,7 @@ public class CustomerProfileController {
                 "Customer profile retrieved successfully"));
     }
 
-    @GetMapping("/{id}/notification-contact")
-    @Operation(summary = "Get the minimal internal notification contact for a customer profile")
-    public ResponseEntity<ApiResponse<CustomerNotificationContactResponse>> getNotificationContact(
-            @PathVariable String id) {
-        return ResponseEntity.ok(ApiResponse.success(
-                customerProfileService.findNotificationContact(id),
-                "Customer notification contact retrieved successfully"));
-    }
-
+    @PreAuthorize("@customerProfileAuthorization.canAccess(#id, authentication)")
     @PutMapping("/{id}/statement-notification-preference")
     @Operation(summary = "Update customer statement notification preference")
     public ResponseEntity<ApiResponse<CustomerProfileResponse>> updateStatementNotificationPreference(
@@ -72,6 +65,7 @@ public class CustomerProfileController {
                 "Statement notification preference updated successfully"));
     }
 
+    @PreAuthorize("@customerProfileAuthorization.canAccess(#id, authentication)")
     @PostMapping("/{id}/device-tokens")
     @Operation(summary = "Register or refresh a customer device token")
     public ResponseEntity<ApiResponse<CustomerDeviceTokenResponse>> registerDeviceToken(
@@ -82,6 +76,7 @@ public class CustomerProfileController {
                 "Customer device token registered successfully"));
     }
 
+    @PreAuthorize("@customerProfileAuthorization.canAccess(#id, authentication)")
     @DeleteMapping("/{id}/device-tokens/{tokenId}")
     @Operation(summary = "Revoke a customer device token")
     public ResponseEntity<Void> revokeDeviceToken(
@@ -108,6 +103,7 @@ public class CustomerProfileController {
                 "Customer profiles retrieved successfully"));
     }
 
+    @PreAuthorize("@customerProfileAuthorization.canAccess(#id, authentication)")
     @PutMapping("/{id}")
     @Operation(summary = "Update a customer profile")
     public ResponseEntity<ApiResponse<CustomerProfileResponse>> updateProfile(

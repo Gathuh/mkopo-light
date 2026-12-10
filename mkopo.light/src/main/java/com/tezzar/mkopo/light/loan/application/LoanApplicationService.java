@@ -10,11 +10,11 @@ import com.tezzar.mkopo.light.loan.application.response.LoanApplicationResponse;
 import java.util.List;
 
 public interface LoanApplicationService {
-    LoanApplicationResponse submit(SubmitLoanApplicationRequest request);
+    LoanApplicationResponse submit(SubmitLoanApplicationRequest request, String customerUserId);
     LoanApplicationResponse findById(String id);
     LoanApplicationPageResponse findAll(int pageNumber, int size, String sort, String direction);
     List<LoanApplicationResponse> findByCustomerId(String customerId);
-    LoanApplicationResponse approve(String id, ApprovalRequest request);
-    LoanApplicationResponse reject(String id, RejectionRequest request);
-    LoanApplicationResponse cancel(String id, CancellationRequest request);
+    LoanApplicationResponse approve(String id, String approvedByUserId);
+    LoanApplicationResponse reject(String id, RejectionRequest request, String rejectedByUserId);
+    LoanApplicationResponse cancel(String id, CancellationRequest request, String cancelledByUserId, boolean staffActor);
 }

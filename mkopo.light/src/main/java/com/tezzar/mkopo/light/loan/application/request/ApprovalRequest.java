@@ -1,9 +1,4 @@
 package com.tezzar.mkopo.light.loan.application.request;
 
-import jakarta.validation.constraints.NotBlank;
-
-public record ApprovalRequest(
-        @NotBlank(message = "Approver user ID cannot be blank")
-        String approvedByUserId
-) {
-}
+/** Approval actor is derived from the authenticated JWT subject. */
+public record ApprovalRequest() { }

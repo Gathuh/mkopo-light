@@ -9,15 +9,16 @@ import org.springframework.web.bind.annotation.PathVariable;
 @FeignClient(
         name = "security-service",
         contextId = "customerProfileClient",
-        fallback = CustomerProfileClientFallback.class
+        fallback = CustomerProfileClientFallback.class,
+        configuration = com.tezzar.mkopo.light.config.InternalServiceFeignConfig.class
 )
 public interface CustomerProfileClient {
 
-    @GetMapping("/security/customer-profiles/user/{userId}")
+    @GetMapping("/security/internal/customer-profiles/user/{userId}")
     ClientApiResponse<CustomerProfileClientResponse> getProfileByUserId(
             @PathVariable String userId);
 
 
-    @GetMapping("/security/customer-profiles/{id}")
+    @GetMapping("/security/internal/customer-profiles/{id}")
     ClientApiResponse<CustomerProfileClientResponse>getProfile(@PathVariable String id);
 }

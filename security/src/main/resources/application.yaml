@@ -37,3 +37,13 @@ springdoc:
     operations-sorter: method
     tags-sorter: alpha
     display-request-duration: true
+
+app:
+  jwt:
+    # LOCAL DEVELOPMENT ONLY. Set JWT_SECRET to a unique base64-encoded 32-byte+ key outside development.
+    secret: ${JWT_SECRET:bG9jYWwtZGV2LXNlY3JldC1tdXN0LWJlLWNoYW5nZWQtMzJieXRlcyE=}
+    issuer: ${JWT_ISSUER:mkopo-security}
+    access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT30M}
+  internal-service:
+    # LOCAL DEVELOPMENT ONLY. Set INTERNAL_SERVICE_TOKEN in every calling service for deployed environments.
+    token: ${INTERNAL_SERVICE_TOKEN:local-dev-internal-token-change-me}

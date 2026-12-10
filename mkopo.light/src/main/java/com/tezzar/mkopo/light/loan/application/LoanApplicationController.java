@@ -15,6 +15,7 @@ import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,10 +40,11 @@ public class LoanApplicationController {
             description = "Validates a verified customer profile, snapshots calculated terms and reserves the requested principal"
     )
     public ResponseEntity<MessageAndResultResponse<LoanApplicationResponse>> submit(
-            @Valid @RequestBody SubmitLoanApplicationRequest request) {
+            @Valid @RequestBody SubmitLoanApplicationRequest request,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(MessageAndResultResponse.success(
-                        loanApplicationService.submit(request),
+                        loanApplicationService.submit(request, jwt.getSubject()),
                         "Loan application submitted successfully"));
     }
     @GetMapping
@@ -79,9 +81,10 @@ public class LoanApplicationController {
     @Operation(summary = "Approve a submitted loan application")
     public ResponseEntity<MessageAndResultResponse<LoanApplicationResponse>> approve(
             @PathVariable String id,
-            @Valid @RequestBody ApprovalRequest request) {
+            @Valid @RequestBody ApprovalRequest request,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(MessageAndResultResponse.success(
-                loanApplicationService.approve(id, request),
+                loanApplicationService.approve(id, jwt.getSubject()),
                 "Loan application approved successfully"));
     }
 
@@ -89,9 +92,10 @@ public class LoanApplicationController {
     @Operation(summary = "Reject a submitted loan application and release its reservation")
     public ResponseEntity<MessageAndResultResponse<LoanApplicationResponse>> reject(
             @PathVariable String id,
-            @Valid @RequestBody RejectionRequest request) {
+            @Valid @RequestBody RejectionRequest request,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(MessageAndResultResponse.success(
-                loanApplicationService.reject(id, request),
+                loanApplicationService.reject(id, request, jwt.getSubject()),
                 "Loan application rejected successfully"));
     }
 
@@ -99,9 +103,15 @@ public class LoanApplicationController {
     @Operation(summary = "Cancel a pre-disbursement application and release its reservation")
     public ResponseEntity<MessageAndResultResponse<LoanApplicationResponse>> cancel(
             @PathVariable String id,
-            @Valid @RequestBody CancellationRequest request) {
+            @Valid @RequestBody CancellationRequest request,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(MessageAndResultResponse.success(
-                loanApplicationService.cancel(id, request),
+                loanApplicationService.cancel(id, request, jwt.getSubject(), isStaff(jwt)),
                 "Loan application cancelled successfully"));
+    }
+
+    private boolean isStaff(Jwt jwt) {
+        List<String> roles = jwt.getClaimAsStringList("roles");
+        return roles != null && (roles.contains("ROLE_ADMIN") || roles.contains("ROLE_LOAN_OFFICER"));
     }
 }

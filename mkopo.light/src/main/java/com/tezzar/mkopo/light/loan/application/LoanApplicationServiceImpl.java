@@ -12,7 +12,6 @@ import com.tezzar.mkopo.light.exception.ResourceNotFoundException;
 import com.tezzar.mkopo.light.limit.LoanLimitService;
 import com.tezzar.mkopo.light.loan.account.DisbursementService;
 import com.tezzar.mkopo.light.loan.account.LoanAccount;
-import com.tezzar.mkopo.light.loan.application.request.ApprovalRequest;
 import com.tezzar.mkopo.light.loan.application.request.CancellationRequest;
 import com.tezzar.mkopo.light.loan.application.request.RejectionRequest;
 import com.tezzar.mkopo.light.loan.application.request.SubmitLoanApplicationRequest;
@@ -64,8 +63,9 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
     @Override
     @Transactional
-    public LoanApplicationResponse submit(SubmitLoanApplicationRequest request) {
-        CustomerProfileClientResponse profile = getVerifiedCustomerProfile(request.customerId());
+    public LoanApplicationResponse submit(SubmitLoanApplicationRequest request, String customerUserId) {
+        CustomerProfileClientResponse profile = getVerifiedCustomerProfileByUserId(customerUserId);
+        String customerId = profile.id();
 
         LocalDate pricingDate = LocalDate.now();
         EffectiveLoanTermsResponse terms = pricingService.resolve(
@@ -78,11 +78,11 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                         request.consolidatedDueDay()
                 ));
 
-        loanLimitService.reserveExposure(request.customerId(), terms.requestedPrincipal());
+        loanLimitService.reserveExposure(customerId, terms.requestedPrincipal());
 
         LoanApplication application = LoanApplication.builder()
                 .applicationNumber(generateApplicationNumber())
-                .customerId(request.customerId())
+                .customerId(customerId)
                 .customerNumber(profile.customerNumber())
                 .customerKycStatus(profile.kycStatus())
                 .customerSegment(profile.customerSegment())
@@ -180,14 +180,12 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
     @Override
     @Transactional
-    public LoanApplicationResponse approve(String id, ApprovalRequest request) {
-        validateLoanOfficerOrAdmin(request.approvedByUserId());
-
+    public LoanApplicationResponse approve(String id, String approvedByUserId) {
         LoanApplication application = getApplicationForUpdateOrThrow(id);
         LoanApplicationStatus statusBeforeApproval = application.getStatus();
 
         if (application.getStatus() == LoanApplicationStatus.DISBURSED) {
-            if (!request.approvedByUserId().equals(application.getApprovedByUserId())) {
+            if (!approvedByUserId.equals(application.getApprovedByUserId())) {
                 throw new BusinessValidationException(
                         "Application has already been disbursed by a different approver");
             }
@@ -195,14 +193,14 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         }
 
         if (application.getStatus() == LoanApplicationStatus.APPROVED) {
-            if (!request.approvedByUserId().equals(application.getApprovedByUserId())) {
+            if (!approvedByUserId.equals(application.getApprovedByUserId())) {
                 throw new BusinessValidationException(
                         "Application was already approved by a different user");
             }
         } else {
             requireStatus(application, LoanApplicationStatus.SUBMITTED, LoanApplicationStatus.UNDER_REVIEW);
             application.setStatus(LoanApplicationStatus.APPROVED);
-            application.setApprovedByUserId(request.approvedByUserId());
+            application.setApprovedByUserId(approvedByUserId);
             application.setApprovedAt(LocalDateTime.now());
         }
 
@@ -253,14 +251,12 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
     @Override
     @Transactional
-    public LoanApplicationResponse reject(String id, RejectionRequest request) {
-        validateLoanOfficerOrAdmin(request.rejectedByUserId());
-
+    public LoanApplicationResponse reject(String id, RejectionRequest request, String rejectedByUserId) {
         LoanApplication application = getApplicationForUpdateOrThrow(id);
         requireStatus(application, LoanApplicationStatus.SUBMITTED, LoanApplicationStatus.UNDER_REVIEW);
 
         application.setStatus(LoanApplicationStatus.REJECTED);
-        application.setRejectedByUserId(request.rejectedByUserId());
+        application.setRejectedByUserId(rejectedByUserId);
         application.setRejectedAt(LocalDateTime.now());
         application.setRejectionReason(request.rejectionReason());
         loanLimitService.releaseReservedExposure(
@@ -287,16 +283,16 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
     @Override
     @Transactional
-    public LoanApplicationResponse cancel(String id, CancellationRequest request) {
+    public LoanApplicationResponse cancel(String id, CancellationRequest request, String cancelledByUserId, boolean staffActor) {
         LoanApplication application = getApplicationForUpdateOrThrow(id);
-        validateCancellationActor(request.cancelledByUserId(), application.getCustomerId());
+        validateCancellationActor(cancelledByUserId, application.getCustomerId(), staffActor);
         requireStatus(
                 application,
                 LoanApplicationStatus.SUBMITTED,
                 LoanApplicationStatus.UNDER_REVIEW);
 
         application.setStatus(LoanApplicationStatus.CANCELLED);
-        application.setCancelledByUserId(request.cancelledByUserId());
+        application.setCancelledByUserId(cancelledByUserId);
         application.setCancelledAt(LocalDateTime.now());
         application.setCancellationReason(request.cancellationReason());
         loanLimitService.releaseReservedExposure(
@@ -319,6 +315,18 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                         "cancellationReason", savedApplication.getCancellationReason()),
                 savedApplication.getId() + ":cancelled");
         return LoanApplicationResponse.fromEntity(savedApplication);
+    }
+
+    private CustomerProfileClientResponse getVerifiedCustomerProfileByUserId(String userId) {
+        ClientApiResponse<CustomerProfileClientResponse> response = customerProfileClient.getProfileByUserId(userId);
+        if (response == null || response.result() == null) {
+            throw new ResourceNotFoundException("Customer profile for user", userId);
+        }
+        CustomerProfileClientResponse profile = response.result();
+        if (!"VERIFIED".equals(profile.kycStatus())) {
+            throw new BusinessValidationException("Customer KYC must be VERIFIED before applying for a loan");
+        }
+        return profile;
     }
 
     private CustomerProfileClientResponse getVerifiedCustomerProfile(String customerId) {
@@ -349,18 +357,10 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         }
     }
 
-    private void validateCancellationActor(String userId, String customerId) {
-        UserResponse user = getActiveUser(userId);
+    private void validateCancellationActor(String userId, String customerId, boolean staffActor) {
         CustomerProfileClientResponse profile = getCustomerProfile(customerId);
-
-        boolean customerCancellingOwnApplication = user.role() == UserRole.CUSTOMER
-                && profile.userId().equals(user.id());
-        boolean staffCancellingApplication = user.role() == UserRole.LOAN_OFFICER
-                || user.role() == UserRole.ADMIN;
-
-        if (!customerCancellingOwnApplication && !staffCancellingApplication) {
-            throw new BusinessValidationException(
-                    "Only the customer, a loan officer, or an administrator can cancel an application");
+        if (!staffActor && !profile.userId().equals(userId)) {
+            throw new BusinessValidationException("A customer can cancel only their own application");
         }
     }
 

@@ -11,6 +11,7 @@ import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -26,6 +27,7 @@ import java.util.Base64;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class JwtSecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, InternalServiceTokenFilter internalServiceTokenFilter) throws Exception {
@@ -35,6 +37,8 @@ public class JwtSecurityConfig {
                         .requestMatchers("/security/auth/**", "/actuator/health", "/actuator/info", "/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/security/internal/**").hasAuthority("SCOPE_internal")
                         .requestMatchers("/security/users/**").hasRole("ADMIN")
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/security/customer-profiles").hasAnyRole("ADMIN", "LOAN_OFFICER")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/security/customer-profiles", "/security/customer-profiles/user/**").hasAnyRole("ADMIN", "LOAN_OFFICER")
                         .requestMatchers("/security/customer-profiles/**").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
