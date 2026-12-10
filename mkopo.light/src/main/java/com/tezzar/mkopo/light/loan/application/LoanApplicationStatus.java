@@ -5,6 +5,7 @@ public enum LoanApplicationStatus {
     SUBMITTED,
     UNDER_REVIEW,
     APPROVED,
+    DISBURSED,
     REJECTED,
     CANCELLED,
     EXPIRED

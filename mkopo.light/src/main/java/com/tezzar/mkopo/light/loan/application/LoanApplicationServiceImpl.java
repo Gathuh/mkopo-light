@@ -10,10 +10,13 @@ import com.tezzar.mkopo.light.client.dto.UserStatus;
 import com.tezzar.mkopo.light.exception.BusinessValidationException;
 import com.tezzar.mkopo.light.exception.ResourceNotFoundException;
 import com.tezzar.mkopo.light.limit.LoanLimitService;
+import com.tezzar.mkopo.light.loan.account.DisbursementService;
+import com.tezzar.mkopo.light.loan.account.LoanAccount;
 import com.tezzar.mkopo.light.loan.application.request.ApprovalRequest;
 import com.tezzar.mkopo.light.loan.application.request.CancellationRequest;
 import com.tezzar.mkopo.light.loan.application.request.RejectionRequest;
 import com.tezzar.mkopo.light.loan.application.request.SubmitLoanApplicationRequest;
+import com.tezzar.mkopo.light.loan.application.response.LoanApplicationPageResponse;
 import com.tezzar.mkopo.light.loan.application.response.LoanApplicationResponse;
 import com.tezzar.mkopo.light.loan.pricing.ProductTenurePricingService;
 import com.tezzar.mkopo.light.loan.pricing.request.ProductTenurePricingRequest;
@@ -21,21 +24,38 @@ import com.tezzar.mkopo.light.loan.pricing.response.EffectiveLoanTermsResponse;
 import com.tezzar.mkopo.light.loan.pricing.response.PricingInstallmentResponse;
 import com.tezzar.mkopo.light.loan.pricing.response.ResolvedFeeResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class LoanApplicationServiceImpl implements LoanApplicationService {
 
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "applicationNumber",
+            "status",
+            "submittedAt",
+            "approvedAt",
+            "disbursedAt",
+            "customerId",
+            "requestedPrincipal",
+            "totalRepayable",
+            "maturityDate"
+    );
+
     private final LoanApplicationRepository loanApplicationRepository;
     private final ProductTenurePricingService pricingService;
     private final LoanLimitService loanLimitService;
+    private final DisbursementService disbursementService;
     private final CustomerProfileClient customerProfileClient;
     private final UserClient userClient;
 
@@ -100,6 +120,36 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
     @Override
     @Transactional(readOnly = true)
+    public LoanApplicationPageResponse findAll(
+            int pageNumber,
+            int size,
+            String sort,
+            String direction) {
+
+        if (!ALLOWED_SORT_FIELDS.contains(sort)) {
+            throw new BusinessValidationException(
+                    "Unsupported sort field: " + sort);
+        }
+
+        Sort.Direction sortDirection;
+        try {
+            sortDirection = Sort.Direction.fromString(direction);
+        } catch (IllegalArgumentException exception) {
+            throw new BusinessValidationException(
+                    "Direction must be ASC or DESC");
+        }
+
+        Page<LoanApplication> page = loanApplicationRepository.findAll(
+                PageRequest.of(pageNumber, size, Sort.by(sortDirection, sort)));
+
+        return LoanApplicationPageResponse.fromPage(
+                page,
+                sort,
+                sortDirection.name());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<LoanApplicationResponse> findByCustomerId(String customerId) {
         return loanApplicationRepository.findByCustomerIdOrderBySubmittedAtDesc(customerId).stream()
                 .map(LoanApplicationResponse::fromEntity)
@@ -111,12 +161,32 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     public LoanApplicationResponse approve(String id, ApprovalRequest request) {
         validateLoanOfficerOrAdmin(request.approvedByUserId());
 
-        LoanApplication application = getApplicationOrThrow(id);
-        requireStatus(application, LoanApplicationStatus.SUBMITTED, LoanApplicationStatus.UNDER_REVIEW);
+        LoanApplication application = getApplicationForUpdateOrThrow(id);
 
-        application.setStatus(LoanApplicationStatus.APPROVED);
-        application.setApprovedByUserId(request.approvedByUserId());
-        application.setApprovedAt(LocalDateTime.now());
+        if (application.getStatus() == LoanApplicationStatus.DISBURSED) {
+            if (!request.approvedByUserId().equals(application.getApprovedByUserId())) {
+                throw new BusinessValidationException(
+                        "Application has already been disbursed by a different approver");
+            }
+            return LoanApplicationResponse.fromEntity(application);
+        }
+
+        if (application.getStatus() == LoanApplicationStatus.APPROVED) {
+            if (!request.approvedByUserId().equals(application.getApprovedByUserId())) {
+                throw new BusinessValidationException(
+                        "Application was already approved by a different user");
+            }
+        } else {
+            requireStatus(application, LoanApplicationStatus.SUBMITTED, LoanApplicationStatus.UNDER_REVIEW);
+            application.setStatus(LoanApplicationStatus.APPROVED);
+            application.setApprovedByUserId(request.approvedByUserId());
+            application.setApprovedAt(LocalDateTime.now());
+        }
+
+        LoanAccount account = disbursementService.disburseApprovedApplication(application);
+        application.setLoanAccountId(account.getId());
+        application.setDisbursedAt(account.getDisbursedAt());
+        application.setStatus(LoanApplicationStatus.DISBURSED);
 
         return LoanApplicationResponse.fromEntity(loanApplicationRepository.save(application));
     }
@@ -126,7 +196,7 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     public LoanApplicationResponse reject(String id, RejectionRequest request) {
         validateLoanOfficerOrAdmin(request.rejectedByUserId());
 
-        LoanApplication application = getApplicationOrThrow(id);
+        LoanApplication application = getApplicationForUpdateOrThrow(id);
         requireStatus(application, LoanApplicationStatus.SUBMITTED, LoanApplicationStatus.UNDER_REVIEW);
 
         application.setStatus(LoanApplicationStatus.REJECTED);
@@ -143,13 +213,12 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     @Override
     @Transactional
     public LoanApplicationResponse cancel(String id, CancellationRequest request) {
-        LoanApplication application = getApplicationOrThrow(id);
+        LoanApplication application = getApplicationForUpdateOrThrow(id);
         validateCancellationActor(request.cancelledByUserId(), application.getCustomerId());
         requireStatus(
                 application,
                 LoanApplicationStatus.SUBMITTED,
-                LoanApplicationStatus.UNDER_REVIEW,
-                LoanApplicationStatus.APPROVED);
+                LoanApplicationStatus.UNDER_REVIEW);
 
         application.setStatus(LoanApplicationStatus.CANCELLED);
         application.setCancelledByUserId(request.cancelledByUserId());
@@ -163,17 +232,22 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     }
 
     private CustomerProfileClientResponse getVerifiedCustomerProfile(String customerId) {
+        CustomerProfileClientResponse profile = getCustomerProfile(customerId);
+
+        if (!"VERIFIED".equals(profile.kycStatus())) {
+            throw new BusinessValidationException("Customer KYC must be VERIFIED before applying for a loan");
+        }
+
+        return profile;
+    }
+
+    private CustomerProfileClientResponse getCustomerProfile(String customerId) {
         ClientApiResponse<CustomerProfileClientResponse> response = customerProfileClient
                 .getProfile(customerId);
 
         if (response == null || response.result() == null) {
             throw new ResourceNotFoundException("Customer profile", customerId);
         }
-
-        if (!"VERIFIED".equals(response.result().kycStatus())) {
-            throw new BusinessValidationException("Customer KYC must be VERIFIED before applying for a loan");
-        }
-
         return response.result();
     }
 
@@ -187,8 +261,10 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
     private void validateCancellationActor(String userId, String customerId) {
         UserResponse user = getActiveUser(userId);
+        CustomerProfileClientResponse profile = getCustomerProfile(customerId);
+
         boolean customerCancellingOwnApplication = user.role() == UserRole.CUSTOMER
-                && customerId.equals(user.id());
+                && profile.userId().equals(user.id());
         boolean staffCancellingApplication = user.role() == UserRole.LOAN_OFFICER
                 || user.role() == UserRole.ADMIN;
 
@@ -253,6 +329,11 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
     private LoanApplication getApplicationOrThrow(String id) {
         return loanApplicationRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Loan application", id));
+    }
+
+    private LoanApplication getApplicationForUpdateOrThrow(String id) {
+        return loanApplicationRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Loan application", id));
     }
 

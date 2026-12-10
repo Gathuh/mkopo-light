@@ -132,6 +132,8 @@ public class LoanApplication {
 
     private LocalDateTime approvedAt;
     private String approvedByUserId;
+    private LocalDateTime disbursedAt;
+    private String loanAccountId;
     private LocalDateTime rejectedAt;
     private String rejectedByUserId;
     private String rejectionReason;

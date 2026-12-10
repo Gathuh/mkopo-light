@@ -3,6 +3,7 @@ package com.tezzar.mkopo.light.exception;
 import com.tezzar.mkopo.light.controllerresponse.MessageAndResultResponse;
 import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -108,6 +109,17 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(MessageAndResultResponse.success(null, "A remote service is unavailable. Please try again later"));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<MessageAndResultResponse<Void>> handleDataIntegrityViolation(
+            DataIntegrityViolationException ex) {
+        log.warn("Data integrity error {}", ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(MessageAndResultResponse.success(
+                        null,
+                        "A record with the same unique reference already exists"));
     }
 
     @ExceptionHandler(Exception.class)

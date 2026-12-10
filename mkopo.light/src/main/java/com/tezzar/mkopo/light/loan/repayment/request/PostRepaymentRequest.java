@@ -1,0 +1,36 @@
+package com.tezzar.mkopo.light.loan.repayment.request;
+
+import com.tezzar.mkopo.light.loan.repayment.enums.PaymentProvider;
+import com.tezzar.mkopo.light.loan.repayment.enums.RepaymentChannel;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+public record PostRepaymentRequest(
+        @NotBlank(message = "Loan account ID cannot be blank")
+        String loanAccountId,
+
+        @NotNull(message = "Payment amount cannot be null")
+        @DecimalMin(value = "0.0001", message = "Payment amount must be greater than zero")
+        BigDecimal amount,
+
+        @NotNull(message = "Repayment channel cannot be null")
+        RepaymentChannel channel,
+
+        @NotNull(message = "Payment provider cannot be null")
+        PaymentProvider provider,
+
+        @NotBlank(message = "Provider reference cannot be blank")
+        String providerReference,
+
+        @NotNull(message = "Payment date cannot be null")
+        @PastOrPresent(message = "Payment date cannot be in the future")
+        LocalDateTime paidAt,
+
+        String receivedByUserId
+) {
+}

@@ -77,7 +77,7 @@ public class LoanLimitServiceImpl implements LoanLimitService {
     @Override
     @Transactional
     public void reserveExposure(String customerId, BigDecimal amount) {
-        LoanLimit limit = getLimitOrThrow(customerId);
+        LoanLimit limit = getLimitForUpdateOrThrow(customerId);
         limit.reserve(amount);
         loanLimitRepository.save(limit);
     }
@@ -85,7 +85,7 @@ public class LoanLimitServiceImpl implements LoanLimitService {
     @Override
     @Transactional
     public void releaseReservedExposure(String customerId, BigDecimal amount) {
-        LoanLimit limit = getLimitOrThrow(customerId);
+        LoanLimit limit = getLimitForUpdateOrThrow(customerId);
         limit.releaseReservation(amount);
         loanLimitRepository.save(limit);
     }
@@ -93,7 +93,7 @@ public class LoanLimitServiceImpl implements LoanLimitService {
     @Override
     @Transactional
     public void convertReservedToUtilized(String customerId, BigDecimal amount) {
-        LoanLimit limit = getLimitOrThrow(customerId);
+        LoanLimit limit = getLimitForUpdateOrThrow(customerId);
         limit.utilizeReserved(amount);
         loanLimitRepository.save(limit);
     }
@@ -101,7 +101,7 @@ public class LoanLimitServiceImpl implements LoanLimitService {
     @Override
     @Transactional
     public void reduceUtilizedExposure(String customerId, BigDecimal amount) {
-        LoanLimit limit = getLimitOrThrow(customerId);
+        LoanLimit limit = getLimitForUpdateOrThrow(customerId);
         limit.reduceUtilized(amount);
         loanLimitRepository.save(limit);
     }
@@ -128,6 +128,11 @@ public class LoanLimitServiceImpl implements LoanLimitService {
         }
 
 
+    }
+
+    private LoanLimit getLimitForUpdateOrThrow(String customerId) {
+        return loanLimitRepository.findByCustomerIdForUpdate(customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Loan limit", customerId));
     }
 
     private LoanLimit getLimitOrThrow(String customerId) {
