@@ -61,14 +61,14 @@ public class NotificationServiceImpl implements NotificationService {
             return;
         }
 
-        List<NotificationRule> rules = ruleRepository.findByEventTypeAndEnabledTrue(event.eventType());
-        if (rules.isEmpty()) {
+        CustomerNotificationContact contact = loadContact(event.customerId());
+        Map<String, String> variables = variableBuilder.buildFrom(event);
+        if (event.eventType() == LoanEventType.CUSTOMER_STATEMENT_GENERATED) {
+            dispatchStatementToPreferredChannel(envelope.eventId(), event, contact, variables);
             markProcessed(envelope.eventId());
             return;
         }
-
-        CustomerNotificationContact contact = loadContact(event.customerId());
-        Map<String, String> variables = variableBuilder.buildFrom(event);
+        List<NotificationRule> rules = ruleRepository.findByEventTypeAndEnabledTrue(event.eventType());
         for (NotificationRule rule : rules) {
             if (!matches(rule, event, contact)) {
                 continue;
@@ -77,6 +77,24 @@ public class NotificationServiceImpl implements NotificationService {
                     .ifPresent(template -> dispatch(envelope.eventId(), event, contact, template, variables, rule.getChannel()));
         }
         markProcessed(envelope.eventId());
+    }
+
+    private void dispatchStatementToPreferredChannel(String sourceEventId, LoanEventMessage event,
+                                                    CustomerNotificationContact contact, Map<String, String> variables) {
+        if (!contact.consolidatedStatementNotificationsEnabled()) {
+            log.debug("Skipping statement event {} because consolidated statement notifications are disabled", sourceEventId);
+            return;
+        }
+
+        NotificationChannel channel;
+        try {
+            channel = NotificationChannel.valueOf(contact.statementNotificationChannel());
+        } catch (RuntimeException exception) {
+            log.warn("Skipping statement event {} because customer preference channel is invalid", sourceEventId);
+            return;
+        }
+        templateRepository.findByEventTypeAndChannelAndActiveTrue(event.eventType(), channel)
+                .ifPresent(template -> dispatch(sourceEventId, event, contact, template, variables, channel));
     }
 
     private boolean isAlreadyProcessed(LifecycleEventEnvelope envelope) {

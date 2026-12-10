@@ -60,5 +60,7 @@ loan:
     cron: 0 5 0 * * *
   reminders:
     days-before-due: 1
+  statements:
+    cron: 0 15 0 * * *
   outbox:
     publish-delay-ms: 5000

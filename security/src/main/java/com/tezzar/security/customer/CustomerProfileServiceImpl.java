@@ -2,6 +2,7 @@ package com.tezzar.security.customer;
 
 import com.tezzar.security.customer.request.CreateCustomerProfileRequest;
 import com.tezzar.security.customer.request.UpdateCustomerProfileRequest;
+import com.tezzar.security.customer.request.UpdateStatementNotificationPreferenceRequest;
 import com.tezzar.security.customer.response.CustomerProfileResponse;
 import com.tezzar.security.customer.response.CustomerNotificationContactResponse;
 import com.tezzar.security.exception.DuplicateResourceException;
@@ -79,6 +80,9 @@ public class CustomerProfileServiceImpl implements CustomerProfileService {
                 Boolean.TRUE.equals(profile.getSmsNotificationsEnabled()),
                 Boolean.TRUE.equals(profile.getPushNotificationsEnabled()),
                 profile.getPreferredNotificationChannel().name(),
+                Boolean.TRUE.equals(profile.getConsolidatedStatementNotificationsEnabled()),
+                profile.getStatementNotificationDay(),
+                profile.getStatementNotificationChannel().name(),
                 deviceTokenService.findActiveTokens(profile.getId()));
     }
 
@@ -126,6 +130,21 @@ public class CustomerProfileServiceImpl implements CustomerProfileService {
         profile.setPushNotificationsEnabled(request.pushNotificationsEnabled());
         profile.setPreferredNotificationChannel(request.preferredNotificationChannel());
 
+        return CustomerProfileResponse.fromEntity(customerProfileRepository.save(profile));
+    }
+
+    @Override
+    @Transactional
+    public CustomerProfileResponse updateStatementNotificationPreference(
+            String id, UpdateStatementNotificationPreferenceRequest request) {
+        CustomerProfile profile = getProfileOrThrow(id);
+        profile.setConsolidatedStatementNotificationsEnabled(request.enabled());
+        if (request.notificationDay() != null) {
+            profile.setStatementNotificationDay(request.notificationDay());
+        }
+        if (request.notificationChannel() != null) {
+            profile.setStatementNotificationChannel(request.notificationChannel());
+        }
         return CustomerProfileResponse.fromEntity(customerProfileRepository.save(profile));
     }
 

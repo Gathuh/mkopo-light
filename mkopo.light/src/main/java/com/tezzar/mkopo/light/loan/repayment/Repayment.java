@@ -15,7 +15,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -28,13 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(
-        name = "repayments",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_repayment_provider_reference",
-                columnNames = "provider_reference"
-        )
-)
+@Table(name = "repayments")
 @Getter
 @Setter
 @Builder
@@ -49,6 +42,9 @@ public class Repayment {
     @Column(name = "loan_account_id", nullable = false, updatable = false)
     private String loanAccountId;
 
+    @Column(name = "provider_payment_id", updatable = false)
+    private String providerPaymentId;
+
     @Column(nullable = false, precision = 19, scale = 4, updatable = false)
     private BigDecimal amount;
 
@@ -60,7 +56,7 @@ public class Repayment {
     @Column(nullable = false, updatable = false)
     private PaymentProvider provider;
 
-    @Column(name = "provider_reference", nullable = false, unique = true, updatable = false)
+    @Column(name = "provider_reference", nullable = false, updatable = false)
     private String providerReference;
 
     private String receivedByUserId;

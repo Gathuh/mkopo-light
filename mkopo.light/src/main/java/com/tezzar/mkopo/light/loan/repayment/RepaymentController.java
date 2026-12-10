@@ -29,9 +29,9 @@ public class RepaymentController {
     @PostMapping
     @Operation(
             summary = "Post a repayment",
-            description = "Posts a payment to the loanAccountId supplied in the request body and allocates fees before principal"
+            description = "Posts either an individual payment to loanAccountId or a consolidated customerId payment with explicit accountAllocations"
     )
-    public ResponseEntity<MessageAndResultResponse<RepaymentResponse>> post(
+    public ResponseEntity<MessageAndResultResponse<Object>> post(
             @Valid @RequestBody PostRepaymentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(MessageAndResultResponse.success(

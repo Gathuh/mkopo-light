@@ -41,7 +41,7 @@ public class LifecycleEventMapper {
                 value(payload, "productId"),
                 value(payload, "productName"),
                 decimal(payload, "principalAmount", "requestedPrincipal"),
-                decimal(payload, "outstandingBalance", "balanceAfterPayment", "outstandingAmount"),
+                decimal(payload, "totalOutstanding", "outstandingBalance", "balanceAfterPayment", "outstandingAmount"),
                 decimal(payload, "paymentAmount", "amount"),
                 date(payload, "dueDate"),
                 envelope.actor() == null ? null : envelope.actor().id(),
@@ -59,6 +59,7 @@ public class LifecycleEventMapper {
             case "loan.account.overdue" -> LoanEventType.LOAN_OVERDUE;
             case "loan.account.written-off" -> LoanEventType.LOAN_WRITTEN_OFF;
             case "loan.due-reminder" -> LoanEventType.DUE_REMINDER;
+            case "loan.customer-statement.generated" -> LoanEventType.CUSTOMER_STATEMENT_GENERATED;
             default -> null;
         };
     }

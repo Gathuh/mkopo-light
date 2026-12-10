@@ -4,6 +4,7 @@ import com.tezzar.security.common.ApiResponse;
 import com.tezzar.security.customer.request.CreateCustomerProfileRequest;
 import com.tezzar.security.customer.request.RegisterCustomerDeviceTokenRequest;
 import com.tezzar.security.customer.request.UpdateCustomerProfileRequest;
+import com.tezzar.security.customer.request.UpdateStatementNotificationPreferenceRequest;
 import com.tezzar.security.customer.response.CustomerDeviceTokenResponse;
 import com.tezzar.security.customer.response.CustomerProfileResponse;
 import com.tezzar.security.customer.response.CustomerNotificationContactResponse;
@@ -59,6 +60,16 @@ public class CustomerProfileController {
         return ResponseEntity.ok(ApiResponse.success(
                 customerProfileService.findNotificationContact(id),
                 "Customer notification contact retrieved successfully"));
+    }
+
+    @PutMapping("/{id}/statement-notification-preference")
+    @Operation(summary = "Update customer statement notification preference")
+    public ResponseEntity<ApiResponse<CustomerProfileResponse>> updateStatementNotificationPreference(
+            @PathVariable String id,
+            @Valid @RequestBody UpdateStatementNotificationPreferenceRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                customerProfileService.updateStatementNotificationPreference(id, request),
+                "Statement notification preference updated successfully"));
     }
 
     @PostMapping("/{id}/device-tokens")

@@ -13,5 +13,8 @@ public record CustomerNotificationContactResponse(
         boolean smsNotificationsEnabled,
         boolean pushNotificationsEnabled,
         String preferredNotificationChannel,
+        boolean consolidatedStatementNotificationsEnabled,
+        Integer statementNotificationDay,
+        String statementNotificationChannel,
         List<String> deviceTokens) {
 }

@@ -6,6 +6,7 @@ import com.tezzar.mkopo.light.loan.repayment.response.RepaymentResponse;
 import java.util.List;
 
 public interface RepaymentService {
-    RepaymentResponse post(PostRepaymentRequest request);
+    /** Returns a RepaymentResponse for individual mode or ProviderPaymentResponse for consolidated mode. */
+    Object post(PostRepaymentRequest request);
     List<RepaymentResponse> findByLoanAccountId(String loanAccountId);
 }

@@ -31,6 +31,9 @@ public record CustomerProfileResponse(
         Boolean smsNotificationsEnabled,
         Boolean pushNotificationsEnabled,
         PreferredNotificationChannel preferredNotificationChannel,
+        Boolean consolidatedStatementNotificationsEnabled,
+        Integer statementNotificationDay,
+        PreferredNotificationChannel statementNotificationChannel,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
@@ -55,6 +58,9 @@ public record CustomerProfileResponse(
                 profile.getSmsNotificationsEnabled(),
                 profile.getPushNotificationsEnabled(),
                 profile.getPreferredNotificationChannel(),
+                profile.getConsolidatedStatementNotificationsEnabled(),
+                profile.getStatementNotificationDay(),
+                profile.getStatementNotificationChannel(),
                 profile.getCreatedAt(),
                 profile.getUpdatedAt()
         );

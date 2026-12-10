@@ -90,6 +90,16 @@ public class CustomerProfile {
     @Column(nullable = false)
     private PreferredNotificationChannel preferredNotificationChannel;
 
+    @Column(nullable = false)
+    private Integer statementNotificationDay;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private PreferredNotificationChannel statementNotificationChannel;
+
+    @Column(nullable = false)
+    private Boolean consolidatedStatementNotificationsEnabled;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -106,6 +116,11 @@ public class CustomerProfile {
         if (pushNotificationsEnabled == null) pushNotificationsEnabled = false;
         if (preferredNotificationChannel == null) {
             preferredNotificationChannel = PreferredNotificationChannel.SMS;
+        }
+        if (statementNotificationDay == null) statementNotificationDay = 1;
+        if (statementNotificationChannel == null) statementNotificationChannel = preferredNotificationChannel;
+        if (consolidatedStatementNotificationsEnabled == null) {
+            consolidatedStatementNotificationsEnabled = false;
         }
     }
 

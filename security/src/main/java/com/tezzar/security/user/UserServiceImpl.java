@@ -17,6 +17,7 @@ import java.util.List;
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     @Override
     @Transactional
@@ -24,7 +25,9 @@ public class UserServiceImpl implements UserService {
         if (userRepository.existsByEmail(request.email())) {
             throw new DuplicateResourceException("User", "email", request.email());
         }
-        return UserResponse.fromEntity(userRepository.save(CreateUserRequest.toUserEntity(request)));
+        UserEntity user = CreateUserRequest.toUserEntity(request);
+        user.setPassword(passwordEncoder.encode(request.password()));
+        return UserResponse.fromEntity(userRepository.save(user));
     }
 
     @Override
