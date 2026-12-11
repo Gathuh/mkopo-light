@@ -1,7 +1,6 @@
 package com.tezzar.mkopo.light.loan.application;
 
 import com.tezzar.mkopo.light.controllerresponse.MessageAndResultResponse;
-import com.tezzar.mkopo.light.loan.application.request.ApprovalRequest;
 import com.tezzar.mkopo.light.loan.application.request.CancellationRequest;
 import com.tezzar.mkopo.light.loan.application.request.RejectionRequest;
 import com.tezzar.mkopo.light.loan.application.request.SubmitLoanApplicationRequest;
@@ -81,7 +80,7 @@ public class LoanApplicationController {
     @Operation(summary = "Approve a submitted loan application")
     public ResponseEntity<MessageAndResultResponse<LoanApplicationResponse>> approve(
             @PathVariable String id,
-            @Valid @RequestBody ApprovalRequest request,
+
             @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(MessageAndResultResponse.success(
                 loanApplicationService.approve(id, jwt.getSubject()),

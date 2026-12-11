@@ -72,7 +72,6 @@ public class LifecycleOutboxWriter {
                     .idempotencyKey(idempotencyKey)
                     .createdAt(now)
                     .updatedAt(now)
-                    .version(0L)
                     .build());
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Could not serialize lending lifecycle event", exception);

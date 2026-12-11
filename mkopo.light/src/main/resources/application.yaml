@@ -71,4 +71,4 @@ app:
     secret: ${JWT_SECRET:bG9jYWwtZGV2LXNlY3JldC1tdXN0LWJlLWNoYW5nZWQtMzJieXRlcyE=}
   internal-service:
     # LOCAL DEVELOPMENT ONLY. Must match security-service INTERNAL_SERVICE_TOKEN.
-    token: ${INTERNAL_SERVICE_TOKEN:local-dev-internal-token-change-me}
+    token: ${INTERNAL_SERVICE_TOKEN:Password@Gathu@123}

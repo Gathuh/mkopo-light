@@ -46,7 +46,7 @@ app:
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT30M}
   internal-service:
     # LOCAL DEVELOPMENT ONLY. Set INTERNAL_SERVICE_TOKEN in every calling service for deployed environments.
-    token: ${INTERNAL_SERVICE_TOKEN:local-dev-internal-token-change-me}
+    token: ${INTERNAL_SERVICE_TOKEN:Password@Gathu@123}
   bootstrap-admin:
     # LOCAL DEVELOPMENT ONLY. Disable with BOOTSTRAP_ADMIN_ENABLED=false outside development.
     enabled: ${BOOTSTRAP_ADMIN_ENABLED:true}

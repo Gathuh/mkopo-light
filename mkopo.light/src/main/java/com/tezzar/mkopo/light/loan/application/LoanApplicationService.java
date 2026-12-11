@@ -1,6 +1,5 @@
 package com.tezzar.mkopo.light.loan.application;
 
-import com.tezzar.mkopo.light.loan.application.request.ApprovalRequest;
 import com.tezzar.mkopo.light.loan.application.request.CancellationRequest;
 import com.tezzar.mkopo.light.loan.application.request.RejectionRequest;
 import com.tezzar.mkopo.light.loan.application.request.SubmitLoanApplicationRequest;

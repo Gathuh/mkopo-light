@@ -9,6 +9,6 @@ import org.springframework.context.annotation.Configuration;
 public class InternalServiceFeignConfig {
     @Bean
     RequestInterceptor internalServiceTokenInterceptor(@Value("${app.internal-service.token}") String token) {
-        return template -> template.header("Authorization", "Bearer " + token);
+        return template -> template.header("X-Internal-Service-Token", token);
     }
 }
