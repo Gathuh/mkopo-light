@@ -27,7 +27,7 @@ public class JwtSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/security/auth/**", "/actuator/health", "/actuator/info", "/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/lending/api-docs/**", "/security-docs/api-docs/**", "/notification-docs/api-docs/**").permitAll()
                         .requestMatchers("/mkopo/**", "/security/**", "/notifications/**").authenticated()
-                        .anyRequest().denyAll())
+                        .anyRequest().permitAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
         return http.build();
     }

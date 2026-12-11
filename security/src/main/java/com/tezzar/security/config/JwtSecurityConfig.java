@@ -40,7 +40,7 @@ public class JwtSecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/security/customer-profiles").hasAnyRole("ADMIN", "LOAN_OFFICER")
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/security/customer-profiles", "/security/customer-profiles/user/**").hasAnyRole("ADMIN", "LOAN_OFFICER")
                         .requestMatchers("/security/customer-profiles/**").authenticated()
-                        .anyRequest().denyAll())
+                        .anyRequest().permitAll())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .addFilterBefore(internalServiceTokenFilter, org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class);
         return http.build();

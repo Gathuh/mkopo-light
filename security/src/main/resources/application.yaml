@@ -13,7 +13,7 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
-        format_sql: true
+        format_sql: false
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -47,3 +47,8 @@ app:
   internal-service:
     # LOCAL DEVELOPMENT ONLY. Set INTERNAL_SERVICE_TOKEN in every calling service for deployed environments.
     token: ${INTERNAL_SERVICE_TOKEN:local-dev-internal-token-change-me}
+  bootstrap-admin:
+    # LOCAL DEVELOPMENT ONLY. Disable with BOOTSTRAP_ADMIN_ENABLED=false outside development.
+    enabled: ${BOOTSTRAP_ADMIN_ENABLED:true}
+    email: ${BOOTSTRAP_ADMIN_EMAIL:admin@example.test}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:password}
